@@ -1,1 +1,1 @@
-export let Locale: Object={};
+export let Locale: Object={"en":{"grid":{"EmptyRecord":"No records to display"}}};

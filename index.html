@@ -10,12 +10,13 @@
             document.head.prepend(base);
         })();
     </script>
+    <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register = function () { return Promise.resolve(); }; }</script>
+    <script>if (!location.hash) { location.hash = '#/tailwind3/pptx-editor/default'; }</script>
     <meta charset="UTF-8" />
     <meta name="description" content="Explore and learn Syncfusion React UI components library using large collection of feature-wise examples for each components.">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="never"/>
     <title>Demos, Examples of Syncfusion React UI Components</title>
-    <link rel="preload" as="image" href="styles/images/bg_1300.webp" fetchpriority="high">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="style" href="src/common/lib/content/roboto.css" onload="this.onload=null;this.rel='stylesheet'">
@@ -27,7 +28,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Open+Sans&display=swap" onload="this.rel='stylesheet'">    
     <noscript><link href="https://fonts.googleapis.com/css2?family=Open+Sans&display=swap" rel="stylesheet"></noscript>
     <link rel="shortcut icon" href="favicon.ico" />
-    <link rel="stylesheet" id="themelink" href="">
+    <style id="themelink"></style>
 
     <script>
       (function () {
@@ -403,9 +404,12 @@
                         </svg>
                     </div>
                 </div>
+                <div class='sb-rightpane-padding sb-component-name' id='component-name'><h1 class='sb-sample-text'></h1></div>
+                <div class='sb-bread-crumb sb-rightpane-padding'><div class='sb-bread-crumb-text'><div class='category-text'></div><div class='seperator category-seperator'>&#xe90a;</div><div class='component'></div><div class='seperator'>&#xe90a;</div><div class='crumb-sample'></div></div></div>
                 <div class='sb-action-description sb-rightpane-padding'></div>
                 <div class='sb-desktop-wrapper'>
                     <div id='tab-component'></div>
+                    <div class='description-section sb-docs-section'></div>
                     <div class="sb-footer">
                         <div class="sb-footer-left">
                             <div class="sb-footer-links">

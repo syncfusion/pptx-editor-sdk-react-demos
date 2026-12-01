@@ -1,5 +1,5 @@
 import * as ReactDOM from 'react-dom';
-import { createRoot, Root } from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import * as React from 'react';
 import { Ajax, Animation, L10n, setCulture, setCurrencyCode, loadCldr, Browser, createElement, closest, enableRipple, select, selectAll, registerLicense, getComponent } from '@syncfusion/ej2-base';
 import { Button } from '@syncfusion/ej2-react-buttons';
@@ -7,7 +7,6 @@ import { ListBase } from '@syncfusion/ej2-react-lists';
 import { DataManager, DataUtil, Query } from '@syncfusion/ej2-data';
 import { Popup, Tooltip } from '@syncfusion/ej2-react-popups';
 import { DropDownList } from '@syncfusion/ej2-react-dropdowns'
-import { ImageEditorComponent } from '@syncfusion/ej2-react-image-editor';
 import * as elasticlunr from 'elasticlunr';
 import * as searchJson from './search-index.json';
 import { LeftPane, setSelectList } from './leftpane';
@@ -23,7 +22,6 @@ import * as swissCultureDate from '../common/cldr-data/main/fr-CH/all.json';
 import * as enCultureData from '../common/cldr-data/main/en/all.json';
 import * as chinaCultureData from '../common/cldr-data/main/zh/all.json';
 import { useEffect, useState } from 'react';
-import { SpreadsheetComponent } from '@syncfusion/ej2-react-spreadsheet';
 let cBlock: string[] = ['ts-src-tab', 'html-src-tab'];
 const matchedCurrency: { [key: string]: string } = {
   'en': 'USD',
@@ -51,13 +49,6 @@ let isTablet: boolean = window.matchMedia('(min-width:600px) and (max-width: 850
 let isPc: boolean = window.matchMedia('(min-width:850px)').matches;
 
 let resizeManualTrigger: boolean = false;
-//dropdown rendered flag
-let dropdownsRendered: boolean = false;
-//events bound flag
-let eventsBound: boolean = false;
-//mount samples flag
-let leftPaneRoot: Root | null = null;
-let tabRoot: Root | null = null;
 /**
  * Themes to be redirect
  */
@@ -118,12 +109,13 @@ if (Browser.isDevice || isMobile) {
     showBackdrop: false,
     closeOnDocumentClick: false,
     enableGestures: false,
-    change:resizeFunction
+    change:resizeFunction,
+    created: resizeFunction
   });
   sidebar.appendTo('#left-sidebar');
 }
 
-const openNew: Tooltip = new Tooltip({
+let openNew: Tooltip = new Tooltip({
   content: 'Open Next.js Demos'
 });
 openNew.appendTo('.sb-nextjs-wrapper');
@@ -131,7 +123,10 @@ openNew.appendTo('.sb-nextjs-wrapper');
 /**
  * constant to process the sample url
  */
+const urlRegex: RegExp = /(npmci\.syncfusion\.com|ej2\.syncfusion\.com)(\/)(development|production)*/;
+const sampleRegex: RegExp = /#\/(([^\/]+\/)+[^\/\.]+)/;
 const sbArray: string[] = ['angular', 'nextjs', 'typescript', 'javascript', 'aspnetcore', 'aspnetmvc', 'vue', 'blazor'];
+const sbObj: { [index: string]: string } = { 'angular': 'angular', 'nextjs': 'nextjs', 'typescript': '', 'javascript': 'javascript', 'vue' : 'vue', 'blazor': 'blazor'};
 
 /**
  * constant for search operations
@@ -195,114 +190,28 @@ loadTheme(selectedTheme);
  * SB Switch Link Updation
  */
 export function setSbLink(): void {
-  let hrefLink: string[] = location.hash.split('/').slice(2);
-  const component: string = hrefLink[0];
-  let ej2PlatformHash = `#/${selectedTheme}/${hrefLink.join('/')}`;
-  let ej2NextjsLink = `${selectedTheme}/${hrefLink.join('/')}`;
-  if (ej2PlatformHash.endsWith('.html')) {
-    ej2PlatformHash = ej2PlatformHash.replace('.html', '');
-  }
-  const sdkPlatforms: Object = {
-    angular: 'angular', nextjs: 'nextjs', javascript: 'javascript-es5', vue: 'vue', typescript: 'javascript', aspnetcore: 'asp-net-core',
-    aspnetmvc: 'asp-net-mvc', blazor: 'blazor-server'
-  };
-  let baseUrl: string = location.href.split('#')[0];
-  if (baseUrl.endsWith('react/')) {
-    baseUrl = baseUrl.replace('react/', '');
-  } else {
-    const components: Object = { 'spreadsheet': 'spreadsheet-editor', 'pdfviewer': 'pdf-viewer', 'document-editor': 'docx-editor', 'pdf': 'pdf', 'word': 'word', 'excel': 'excel', 'powerpoint': 'powerpoint','pptx-editor': 'pptx-editor' };
-    baseUrl = `https://document.syncfusion.com/demos/${components[component]}/`;
-  }
-  const nextjsBtn: HTMLAnchorElement = document.querySelector('.sb-nextjs-wrapper a');
-  if (nextjsBtn) {
-    nextjsBtn.href = baseUrl + 'nextjs/' + ej2NextjsLink;
-  }
-  const nextjsBtnMobile: HTMLAnchorElement = document.querySelector('.sb-nextjs-mobile-wrapper a');
-  if (nextjsBtnMobile) {
-    nextjsBtnMobile.href = baseUrl + 'nextjs/' + ej2NextjsLink;
-  }
-  for (let i: number = 0, len = sbArray.length; i < len; i++) {
-    const sb: string = sbArray[i];
-    let ele: any = select('#' + sb);
-    let sampleUrl: string = `${baseUrl}${sdkPlatforms[sb]}/`;
-    if ((component === 'pdf' || component === 'word' || component === 'excel' || component === 'powerpoint') && ['angular', 'typescript', 'vue', 'javascript'].indexOf(sb) === -1) {
-      if (ele) {
-        ele.parentElement.style.display = 'none';
-      }
-      continue;
-    }
-    if ((component === 'pdf' || component === 'word' || component === 'excel' || component === 'powerpoint') && ['angular', 'typescript', 'vue', 'javascript'].indexOf(sb) !== -1) {
-      let hashPath = ej2PlatformHash;
-      // Convert sample name to camelCase for TS and JavaScript
-      if ((sb === 'typescript' || sb === 'javascript') && (component === 'pdf' || component === 'word')) {
-          const sampleName = hrefLink[1];
-          const camelCaseSample = sampleName.replace(/-([a-z])/g, (_, char) => char.toUpperCase());
-          const updatedHrefLink = [...hrefLink];
-          updatedHrefLink[1] = camelCaseSample;
-          hashPath = `#/${selectedTheme}/${updatedHrefLink.join('/')}`;
-      }
-      sampleUrl =`https://document.syncfusion.com/demos/document-library/${sdkPlatforms[sb]}/${hashPath}`;
-      if (sb === 'typescript' || sb === 'vue' || sb === 'javascript') {
-          sampleUrl += '.html';
-      }
-      if (ele) {
-          ele.href = sampleUrl;
-      }
-      continue;
-    }
-  if ((component === 'pptx-editor') && ['angular', 'typescript', 'vue', 'javascript', 'aspnetcore', 'aspnetmvc'].indexOf(sb) === -1) {
-        if (ele) {
-           ele.parentElement.style.display = 'none';
-        }
-        continue;
-    }
-    if (sb === 'aspnetcore') {
-      sampleUrl += `${component === 'document-editor' ? 'documenteditor' : (component === 'pptx-editor' ? 'pptxeditor' : component)}/default`;
-      if (component === 'spreadsheet') {
-        sampleUrl += 'functionalities';
-      }
-      else if (component === 'pdf') {
-        sampleUrl='https://document.syncfusion.com/demos/javascript/pdf/default';
-      }else if (component === 'word') {
-        sampleUrl='https://document.syncfusion.com/demos/javascript/word/helloWorld';
-      }
-      else if (component === 'excel') {
-        sampleUrl='https://document.syncfusion.com/demos/javascript/excel/create';
-      }
-      else if (component === 'powerpoint') {
-        sampleUrl='https://document.syncfusion.com/demos/javascript/powerpoint/create-presentation';
-      }
-    } else if (sb === 'aspnetmvc') {
-      sampleUrl += component === 'document-editor' ? 'documenteditor' : (component === 'pptx-editor' ? 'pptxeditor' : component);
-      if (component === 'pdfviewer' || component === 'pptx-editor') {
-        sampleUrl += '/default';
-      } else {
-        sampleUrl += '/defaultfunctionalities';
-      }
-    } else if (sb === 'blazor') {
-      if (component === 'spreadsheet') {
-        sampleUrl += 'spreadsheet/overview';
-      } else {
-        if (component === 'pdfviewer') {
-          sampleUrl += 'default';
-        }else if(component === 'pptx-editor'){
-          sampleUrl += 'pptx-editor';
-          sampleUrl += '/default-functionalities';
-        } 
-        else {
-          sampleUrl += 'document-editor';
-          sampleUrl += '/default-functionalities';
-        }
-      }
+  let hrefLink: string[] = location.hash.split('/').slice(1);
+  let href: string = location.href = '#/' + selectedTheme + '/' + hrefLink.slice(1).join('/');
+  let link: string[] = href.match(urlRegex);
+  let sample: string[] = href.match(sampleRegex);
+  for (let sb of sbArray) {
+    let ele: HTMLFormElement = (select('#' + sb) as HTMLFormElement);
+    if (sb === 'aspnetcore' || sb === 'aspnetmvc') {
+       ele.href = sb === 'aspnetcore' ? 'https://ej2.syncfusion.com/aspnetcore/' : 'https://ej2.syncfusion.com/aspnetmvc/';
+
     } else if (sb === 'nextjs') {
-      sampleUrl += ej2NextjsLink;
-    } else {
-      sampleUrl += ej2PlatformHash;
-      if (sb === 'typescript' || sb === 'vue' || sb === 'javascript') {
-        sampleUrl += '.html';
-      }
+      ele.href = 'https://ej2.syncfusion.com/nextjs/demos/' + sample[1];
     }
-    ele.href = sampleUrl;
+    else if (sb === 'blazor') {
+        ele.href = 'https://blazor.syncfusion.com/demos/';
+    }
+    else if (sb === 'vue' && location.href.includes('grid/overview')) {
+      ele.href = ((link) ? ('http://' + link[1] + '/' + (link[3] ? (link[3] + '/') : '')) : ('https://ej2.syncfusion.com/')) + 'vue/demos/#/' + selectedTheme + '/grid/grid-overview.html';
+    } else {
+      ele.href = ((link) ? ('http://' + link[1] + '/' + (link[3] ? (link[3] + '/') : '')) :
+        ('https://ej2.syncfusion.com/')) + (sbObj[sb] ? (sb + '/') : '') +
+        'demos/#/' + (sample ? (sample[1] + (sb !== 'typescript' ? '' : '.html')) : '');
+    }
   }
 }
 
@@ -326,9 +235,6 @@ function changeMouseOrTouch(str: string): void {
  * Render Sample Browser Popups
  */
 function renderSbPopups(): void {
-  if (dropdownsRendered) {
-    return;
-  }
   switcherPopup = new Popup(document.getElementById('sb-switcher-popup'), {
     relateTo: select('.sb-header-text-right') as HTMLElement, position: { X: 'left' },
     collision: { X: 'flip', Y: 'flip' },
@@ -368,7 +274,7 @@ function renderSbPopups(): void {
   switcherPopup.hide();
   themeSwitherPopup.hide();
   themeDropDown = new DropDownList({
-    index: themeCollection.indexOf(selectedTheme),
+    index: themeCollection.indexOf(selectedTheme.split('-')[0]),
     change: (e: any) => {
       if (selectedTheme.includes('-dark') && !e.value.includes('highcontrast')) {
         switchTheme(e.value + '-dark');
@@ -421,21 +327,16 @@ function renderSbPopups(): void {
       iconCss: 'sb-icons sb-icon-Next',
       cssClass: 'e-flat', iconPosition: 'Right'
     }, '#mobile-next-sample');
-  dropdownsRendered = true;
 }
 function closeRightSidebar(args: EventArgs): void {
   let targetEle: HTMLElement | null = args.event ? args.event.target as HTMLElement : null;
   if (targetEle && targetEle.closest('.e-popup')) args.cancel = true;
 }
 export function processDeviceDependables(): void {
-  const desktopSetting: HTMLElement | null = select('.sb-desktop-setting') as HTMLElement | null;
-  if (!desktopSetting) {
-    return;
-  }
   if (Browser.isDevice) {
-    desktopSetting.classList.add('sb-hide');
+    select('.sb-desktop-setting').classList.add('sb-hide');
   } else {
-    desktopSetting.classList.remove('sb-hide');
+    select('.sb-desktop-setting').classList.remove('sb-hide');
   }
 }
 
@@ -450,45 +351,19 @@ function changeTheme(e: MouseEvent): void {
   let themeName: string = target.id;
   const newTheme = (selectedTheme.includes('-dark') && !themeName.includes('highcontrast') ) ? (themeName + '-dark') : themeName;
   switchTheme(newTheme);
-  let imageEditorElem = document.querySelector(".e-image-editor") as HTMLElement;
-  if (imageEditorElem != null) {
-    let imageEditor: ImageEditorComponent = getComponent(document.getElementById(imageEditorElem.id), 'image-editor') as ImageEditorComponent;
-    imageEditor.theme = themeName;
-  }
   // loadTheme(themeName);
 }
-function parseTheme(themeRaw: string): string {
-  return themeRaw.includes('_') ? themeRaw.replace('_', '.') : themeRaw;
-}
 
-function persistTheme(theme: string): void {
-  localStorage.setItem('selectedTheme', theme);
-  selectedTheme = theme;
-}
-
-function updateHash(theme: string, samplePath = ''): void {
-  const newHash = `#/${theme}/${samplePath}`;
-  if (location.hash !== newHash) {
-    location.hash = newHash;
+function switchTheme(str: string): void {
+  str = str.includes('_') ? str.replace('_', '.') : str;
+  let hash: string[] = location.hash.split('/');
+  if (hash[1] !== str) {
+    hash[1] = str;
+    location.hash = hash.join('/');
+    localStorage.setItem('ej2-switch', select('.active', setResponsiveElement).id);
+    location.reload();
+    setSbLink();
   }
-}
-function highlightActiveTheme(base: string): void {
-  themeList.querySelector('.active')?.classList.remove('active');
-  themeList.querySelector(`#${base}`)?.classList.add('active');
-}
-function switchTheme(themeRaw: string): void {
-  const theme = parseTheme(themeRaw);
-  persistTheme(theme);
-
-  const parts = location.hash.replace(/^#\//, '').split('/');
-  if (parts[0] !== theme) {
-    parts[0] = theme;
-    location.hash = '#/' + parts.join('/');
-  }
-
-  loadTheme(theme);
-  location.reload();
-  setSbLink();
 }
 searchOverlay.addEventListener('click', searchOverlayClick);
 function searchOverlayClick() {
@@ -580,10 +455,6 @@ function resetInput(arg: MouseEvent): void {
  * Binding events for sample browser operations
  */
 function bindEvents(): void {
-  if (eventsBound) {
-    return;
-  }
-  eventsBound = true;
   document.getElementById('sb-switcher').addEventListener('click', (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -875,7 +746,6 @@ export function toggleLeftPane(): void {
 
   } else {
     leftToggle.classList.remove('toggle-active');
-    
     //mobileOverlay.classList.add('sb-hide');
   }
 
@@ -970,80 +840,49 @@ function processResize(e: any): void {
   if (isVisible('.sb-mobile-overlay')) {
     removeMobileOverlay();
   }
-  const spreadsheetControl: HTMLElement = rightPane && rightPane.querySelector('.e-control.e-spreadsheet') as HTMLElement;
-  if (spreadsheetControl) {
-    const ssObject: SpreadsheetComponent = getComponent(spreadsheetControl, 'spreadsheet') as SpreadsheetComponent;
-    if (ssObject) {
-      ssObject.resize();
-    }
-  }
 }
-function applyBodyClass(theme: string): void {
-  const base = theme.replace('-dark', '');
-  const isDark = theme.endsWith('-dark');
-  document.body.className = `e-view ${base}${isDark ? '-dark' : ''} e-lib e-touch`;
-}
+
 /**
  * Theme Loading
  */
-function loadTheme(themeRaw: string): void {
-  const theme = themesToRedirect.includes(themeRaw) ? 'tailwind3' : themeRaw;
-  persistTheme(theme);
-
-  const base = theme.replace('-dark', '');
-  const isDark = theme.endsWith('-dark');
-
-  applyBodyClass(theme);
-  highlightActiveTheme(base);
-
-  const cssName = theme.includes('bootstrap5')
-    ? theme.replace('bootstrap5', 'bootstrap5.3')
-    : theme;
-  const href = `./styles/${cssName}.css`;
-  const linkEl = document.getElementById('themelink') as HTMLLinkElement;
-
-  if (linkEl) {
-    linkEl.onload = () => {
-      renderSbPopups();
-      bindEvents();
-      (elasticlunr as any).clearStopWords();
-      searchInstance = (elasticlunr as any).Index.load(searchJson);
-
-      // createRoot(document.getElementById('left-pane-component')!).render(<LeftPane />);
-      // setTimeout(() => {
-      //   setSelectList();
-      //   createRoot(document.getElementById('tab-component')!).render(<Content />);
-      //   if (!isMobile) {
-      //     document.querySelector('.sb-right-pane')!.scrollTop = 0;
-      //   }
-      // }, 100);
-      //refreshCurrentControl();
-      mountSamples();
-    };
-    linkEl.href = href;
-  }
-}
-function mountSamples(): void {
-  if (!leftPaneRoot) {
-    const host = document.getElementById('left-pane-component');
-    if (host) {
-      leftPaneRoot = createRoot(host);
+function loadTheme(theme: string): void {
+  theme = themesToRedirect.indexOf(theme) !== -1 ? 'tailwind3': theme;
+  let body: HTMLElement = document.body;
+  if (body.classList.length > 0) {
+    for (let themeItem of themeCollection) {
+      body.classList.remove(themeItem);
     }
   }
-  if (leftPaneRoot) {
-    leftPaneRoot.render(<LeftPane />);
-  }
-  if (!tabRoot) {
-    const host = document.getElementById('tab-component');
-    if (host) {
-      tabRoot = createRoot(host);
+  body.classList.add(theme.includes('bootstrap5') ? theme.replace('bootstrap5', 'bootstrap5_3') : theme);
+  const activeTheme: string = theme.replace('-dark', '');
+  themeList.querySelector('#' + activeTheme).classList.add('active');
+  let ajax: Ajax = new Ajax('./styles/' + (theme.includes('bootstrap5') ? theme.replace('bootstrap5', 'bootstrap5.3') : theme ) + '.css', 'GET', true);
+  ajax.send().then((result: any) => {
+    let doc: HTMLFormElement = document.getElementById('themelink') as HTMLFormElement;
+    doc.innerHTML = result;
+    selectedTheme = theme;
+    //renderPopups
+    renderSbPopups();
+    bindEvents();
+    /**
+     * load elastic lunr
+     */
+    (elasticlunr as any).clearStopWords();
+    searchInstance = (elasticlunr as any).Index.load(searchJson);
+
+    createRoot(document.getElementById('left-pane-component')).render(<LeftPane />);
+    setTimeout(()=>{
+    setSelectList();
+    //removeOverlay();
+    createRoot(document.getElementById('tab-component')).render(<Content />);
+    if (!isMobile) {
+      document.querySelector('.sb-right-pane').scrollTop = 0;
     }
-  }
-  if (tabRoot) {
-    tabRoot.render(<Content key={selectedTheme} />); // key forces remount when theme changes
-  }
-  setTimeout(() => setSelectList(), 100);
+    }, 400);
+    
+  });
 }
+
 if ('serviceWorker' in navigator){
   navigator.serviceWorker.register('/src/service-worker.js');
   }
@@ -1052,154 +891,22 @@ if ('serviceWorker' in navigator){
  *  themeChangebutton
  */
 function ThemeChangeButton() {
-  const getInitialTheme = () => {
-    const parts = location.hash.replace(/^#\//, '').split('/');
-    return parts[0] || localStorage.getItem('selectedTheme') || 'bootstrap5';
-  };
-
-  const [theme, setTheme] = useState(getInitialTheme());
-  const [isVisible, setIsVisible] = useState(!theme.includes('highcontrast'));
-
+  const [isVisible, setIsVisible] = useState(!selectedTheme.includes('highcontrast'));
+  const handleButton = () => {
+    const isDark = selectedTheme.includes('-dark');
+    const isNewThemeDark = isDark ? selectedTheme.replace('-dark', '') : (selectedTheme + '-dark');
+    switchTheme(isNewThemeDark);
+  }
   useEffect(() => {
-    const handleHash = () => {
-      const parts = location.hash.replace(/^#\//, '').split('/');
-      const newTheme = parts[0] || 'bootstrap5';
-      setTheme(newTheme);
-      setIsVisible(!newTheme.includes('highcontrast'));
-      loadTheme(newTheme);
-    };
-
-    window.addEventListener('load', handleHash);
-    window.addEventListener('hashchange', handleHash);
-    return () => {
-      window.removeEventListener('load', handleHash);
-      window.removeEventListener('hashchange', handleHash);
-    };
-  }, []);
-
-  const isDark = theme.endsWith('-dark');
-  const label = isDark ? 'LIGHT' : 'DARK';
-  const iconClass = `sb-icons ${isDark ? 'dark-theme' : 'light-theme'}`;
-
+    setIsVisible(!selectedTheme.includes('highcontrast'));
+  }, [selectedTheme])
+  const buttonClasses = `sb-themeswitch-btn ${!isVisible ? 'hidden' : ''}`;
   return (
-    <button
-      className={`sb-themeswitch-btn ${!isVisible ? 'hidden' : ''}`}
-      onClick={toggleDarkMode}
-    >
-      <span className={iconClass}></span>
-      {label}
-    </button>
-  );
-}
-function toggleDarkMode(): void {
-  const parts = location.hash.replace(/^#\//, '').split('/');
-  const current = parts[0] || localStorage.getItem('selectedTheme') || 'bootstrap5';
-  const samplePath = parts.slice(1).join('/');
-
-  const isDark = current.endsWith('-dark');
-  const base = isDark ? current.slice(0, -5) : current;
-  const newTheme = isDark ? base : `${base}-dark`;
-
-  persistTheme(newTheme);
-  updateHash(newTheme, samplePath);
-  loadTheme(newTheme);
-  // refreshCurrentControl();
-  
-}
-function refreshCurrentControl(): void {
-  const demoSection = document.querySelector('.sb-demo-section') as HTMLElement | null;
-  if (!demoSection) return;
-
-  const controls = demoSection.querySelectorAll('.e-control.e-lib');
-  controls.forEach((ctrl) => {
-    const instance = (ctrl as any).ej2_instances?.[0];
-    if (
-      instance &&
-      typeof instance.refresh === 'function' &&
-      instance.getModuleName?.() !== 'DashboardLayout'
-    ) {
-      instance.refresh();
-    }
-  });
+    <button className={buttonClasses} onClick={handleButton}><span className={`sb-icons ${selectedTheme.includes('-dark') ? 'dark-theme' : 'light-theme'}`}></span>{selectedTheme.includes('-dark') ? 'LIGHT' : 'DARK'}</button>
+  )
 }
 
 if (!isMobile) {
   createRoot(document.getElementById('dark-light-content')).render(<ThemeChangeButton />);
   thememode.classList.add('hidden');
 }
-
-select('.close-button').addEventListener('click', () => {
-  let banner = document.querySelector('.sb-token-header');
-  if (banner) {
-    banner.classList.add('sb-hide');
-  }
-});
-
-// Canonical URLs Management
-let canonicalUrlsMap: { [key: string]: string } = {};
-let canonicalDataLoaded: Promise<void>;
-var componentMapping: { [key: string]: string } = {
-    "spreadsheet" : "spreadsheet-editor",
-    "document-editor" : "docx-editor",
-    "pdfviewer" : "pdf-viewer",
-    'pptx-editor': 'pptx-editor',
-    "pdf" : "pdf",
-    "word": "word",
-    "excel": "excel"
-}; 
-
-// Load canonical URLs on app init
-canonicalDataLoaded = fetch('./canonical-urls.json')
-  .then(response => response.json())
-  .then(data => {
-    canonicalUrlsMap = data;
-  })
-  .catch(error => console.error('Error loading canonical-urls.json:', error));
-
-// Function to update canonical tag based on current hash
-function updateCanonicalTag(): void {
-  const hash = window.location.hash;
-  const hashParts = hash.replace('#/', '').split('/');
-  if (hashParts.length >= 2) {
-    const componentName = hashParts[1]; // Get component name (e.g., 'grid', 'treegrid')
-    const displaySampleName: string = hashParts[2] || 'default'; // Get sample folder (e.g., 'default', 'overview', 'column'); fall back to 'default' when missing        
-    const aiControlRegex: RegExp = /\b(?:ai-(?!assistview\b)[a-z-]+|[a-z-]*smart[a-z-]*|[a-z-]*summariz[a-z-]*)\b/i;
-    const isAiControl: boolean = aiControlRegex.test(displaySampleName);
-    if (isAiControl) {
-      const existingLink: HTMLLinkElement | null = document.querySelector('link[rel="canonical"]');
-      if (existingLink && existingLink.parentElement) {
-        existingLink.parentElement.removeChild(existingLink);
-      }
-      return;
-    }
-
-    let canonicalUrl: string = '';
-        if ((displaySampleName === 'default' || displaySampleName === 'overview' || (displaySampleName && displaySampleName.indexOf('-overview') !== -1) || (displaySampleName && displaySampleName.indexOf('default-') === 0)) && canonicalUrlsMap[componentName]) {
-      // Use mapped canonical URL for default/overview samples
-      canonicalUrl = canonicalUrlsMap[componentName];
-    } else {
-      // Use self-referenced canonical URL for other samples
-      canonicalUrl = 'https://document.syncfusion.com/demos/' + componentMapping[componentName] +'/react/'+ componentName +'/'+ displaySampleName  +'/';
-    }
-
-    let canonicalLink = document.querySelector('link[rel="canonical"]') as HTMLLinkElement;
-    if (!canonicalLink) {
-      canonicalLink = document.createElement('link');
-      canonicalLink.rel = 'canonical';
-      document.head.appendChild(canonicalLink);
-    }
-    canonicalLink.href = canonicalUrl;
-  }
-}
-
-// Set up hash change listener
-window.addEventListener('hashchange', updateCanonicalTag);
-// Handle initial load - wait for canonical data to load first
-document.addEventListener('DOMContentLoaded', function() {
-  if (window.location.hash) {
-    // Wait for the canonical data to load before updating
-    canonicalDataLoaded.then(() => {
-      updateCanonicalTag();
-    });
-  }
-});
