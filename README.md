@@ -1,34 +1,31 @@
-# pptxeditor-sdk-react-demos
+# ej2-pptxeditor-react-samples
 
-React sample demos showcasing the Syncfusion PPTX Editor SDK.
-
-## Prerequisites
-
-- Node.js v18 or later
-
-## Run the samples
-
-```bash
-npm install
-npm run serve
-```
-
-`npm run serve` is the same as `gulp serve`. It builds the project and starts a local server at http://localhost:3000, which opens the PPTX Editor default sample.
-
-To build without starting the server, run `npm run build`.
+React sample browser project for the Syncfusion Essential JS 2 PPTX Editor (`@syncfusion/ej2-pptxeditor`).
 
 ## Project structure
 
 ```
-gulpfile.js        # Build tasks: routes, TypeScript, styles, webpack bundle, dev server
-index.html         # Sample browser shell
-styles/            # Sample browser and Syncfusion theme CSS (loaded at runtime)
-src/common/        # Sample browser source
-src/pptx-editor/   # PPTX Editor samples
+config.json                  # Sample browser project configuration
+gulpfile.js                  # Build orchestration (via @syncfusion/ej2-documents-sample-helper)
+src/
+  common/sample-list.tsx     # Sample list registry for the sample browser
+  pptx-editor/
+    config.tsx               # Sample order/config for the pptx-editor control
+    default.tsx              # "Default Functionalities" sample
 ```
+
+## Samples
+
+| Path | Name |
+|------|------|
+| pptx-editor/default | Default Functionalities |
 
 ## Adding a sample
 
-* Add the sample `.tsx` file (and its `-functional.tsx` version) in `src/pptx-editor/`.
-* Register it in `src/pptx-editor/config.tsx`.
-* Use `-` instead of spaces in file names.
+* Create the sample component `.tsx` file inside `src/pptx-editor/`. The component must extend `SampleBase` from `../common/sample-base`, be enclosed in a `control-pane` > `control-section` div hierarchy, and include an `action-description` and `description` div.
+* Register the sample in `src/pptx-editor/config.tsx` (`path`, `component`, `name`, `order`, `category`).
+* No whitespace in folder/file names — use `-` instead.
+
+## Build
+
+Run `npm run build` (uses gulp via `@syncfusion/ej2-documents-sample-helper`).

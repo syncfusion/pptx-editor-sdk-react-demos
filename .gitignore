@@ -26,5 +26,3 @@ favicon.ico
 index.html
 tsconfig.json
 webpack.config.js
-src/**/*.jsx
-src/**/*-stack.json

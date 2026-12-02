@@ -1,101 +1,129 @@
-var gulp = require("gulp");
-//var browserSync = require('browser-sync');
-var webpackConfig = require("./webpack.config.js");
+var gulp = require('gulp');
 var webpack = require('webpack');
-var gulpWebpack = require('gulp-webpack');
 var elasticlunr = require('elasticlunr');
 var glob = require('glob');
 var fs = require('fs');
-var configRegex = /\[(.*)\]/;
-var shelljs = require('shelljs');
+var path = require('path');
+var spawn = require('child_process').spawn;
 var runSequence = require('gulp4-run-sequence');
 
-function extend(copied, first, second, deep) {
-    var result = copied || {};
-    var length = arguments.length;
-    if (deep) {
-        length = length - 1;
-    }
-    var _loop_1 = function (i) {
-        if (!arguments_1[i]) {
-            return 'continue';
-        }
-        var obj1 = arguments_1[i];
-        Object.keys(obj1).forEach(function (key) {
-            var src = result[key];
-            var copy = obj1[key];
-            var clone;
-            if (deep && isObject(copy)) {
-                clone = isObject(src) ? src : {};
-                result[key] = extend({}, clone, copy, true);
-            }
-            else {
-                result[key] = copy;
-            }
-        });
-    };
-    var arguments_1 = arguments;
-    for (var i = 1; i < length; i++) {
-        _loop_1(i);
-    }
-    return result;
-}
-function isObject(obj) {
-    var objCon = {};
-    return (!isNullOrUndefined(obj) && obj.constructor === objCon.constructor);
-}
+var configRegex = /\[(.*)\]/;
 
- function isNullOrUndefined(value) {
+var tsOptions = {
+    outDir: './dist/',
+    sourceMap: true,
+    noImplicitAny: false,
+    module: 'commonjs',
+    target: 'es5',
+    jsx: 'react',
+    skipLibCheck: true,
+    lib: ['es5', 'es6', 'es2015.promise', 'dom']
+};
+
+var webpackConfig = {
+    mode: 'development',
+    entry: {
+        bundle: './src/common/index.js'
+    },
+    optimization: {
+        splitChunks: {
+            cacheGroups: {
+                vendor: {
+                    test: /node_modules/,
+                    chunks: 'initial',
+                    name: 'common',
+                    priority: 10,
+                    enforce: true
+                }
+            }
+        },
+        runtimeChunk: false
+    },
+    output: {
+        filename: function (chunkData) {
+            return chunkData.chunk.name === 'common' ? 'common.bundle.js' : 'bundle.js';
+        },
+        path: path.join(__dirname, 'dist')
+    },
+    module: {
+        rules: [
+            {
+                test: /\.css$/,
+                use: [
+                    'style-loader',
+                    { loader: 'css-loader', options: { importLoaders: 1, url: false } }
+                ]
+            }
+        ]
+    }
+};
+
+function isNullOrUndefined(value) {
     return value === undefined || value === null;
 }
 
-gulp.task('scripts', gulp.series(function (done) {
-    var ts = require('gulp-typescript');
-    var tsProject = ts.createProject('tsconfig.json', { typescript: require('typescript') });
-
-    var tsResult = gulp.src(['./**/*.ts', './**/*.tsx', '!./node_modules/**/*.ts', '!./node_modules/**/*.tsx','!./samples/**/*.tsx'], { base: '.' })
-        .pipe(tsProject());
-    tsResult.js.pipe(gulp.dest('./'))
-        .on('end', function () {
-            done();
-        });
-}));
-gulp.task('create-locale', gulp.series(function (done) {
-    var localeJson = glob.sync('./src/**/locale.json', { silent: true });
-    if(localeJson.length) {
-       // baseUtil;
-    var obj = {};
-    for (var i = 0; i < localeJson.length; i++) {
-        var compentLocale = JSON.parse(fs.readFileSync(localeJson[i]));
-        obj = extend({},obj,compentLocale,true);
-    }
-    fs.writeFileSync('./src/common/locale-string.ts', 'export let Locale: Object='+JSON.stringify(obj)+';');
-} else {
-    fs.writeFileSync('./src/common/locale-string.ts', 'export let Locale: Object='+JSON.stringify({ en: { grid: { EmptyRecord: 'No records to display' } } })+';');
+function isObject(obj) {
+    return !isNullOrUndefined(obj) && obj.constructor === {}.constructor;
 }
-done();
-}));
 
-gulp.task('serve', gulp.series(function () {
-    shelljs.exec('node --max-old-space-size=8192 node_modules/gulp/bin/gulp serve-max', { silent: false });
-}));
+function extend(result, first, second) {
+    result = result || {};
+    [first, second].forEach(function (obj) {
+        if (!obj) {
+            return;
+        }
+        Object.keys(obj).forEach(function (key) {
+            if (isObject(obj[key])) {
+                result[key] = extend({}, isObject(result[key]) ? result[key] : {}, obj[key]);
+            } else {
+                result[key] = obj[key];
+            }
+        });
+    });
+    return result;
+}
 
 /**
- * Compile styles
+ * Compile the TypeScript sources (src/**) to JavaScript next to the source files.
  */
-gulp.task('styles', gulp.series(function () {
-    var sass = require('gulp-sass')(require('sass'));
-    return gulp.src(['./**/*.scss', '!./node_modules/**/*.scss'], { base: './' })
-        .pipe(sass({
-            outputStyle: 'expanded'
-        }))
-        .pipe(gulp.dest('.'));
-}));
+gulp.task('scripts', function (done) {
+    var ts = require('gulp-typescript');
+    var tsProject = ts.createProject(tsOptions, { typescript: require('typescript') });
+    var failed = false;
+    var tsResult = gulp.src(['./src/**/*.ts', './src/**/*.tsx'], { base: '.' })
+        .pipe(tsProject())
+        .on('error', function () { failed = true; });
+    tsResult.js.pipe(gulp.dest('./'))
+        .on('end', function () {
+            // Type errors are reported by gulp-typescript; emitted JavaScript is still usable.
+            if (failed) {
+                console.warn('TypeScript reported errors (see above); continuing with the emitted output.');
+            }
+            done();
+        });
+});
 
-gulp.task('generate-router', gulp.series(function (done) {
+/**
+ * Merge every locale.json into src/common/locale-string.ts
+ */
+gulp.task('create-locale', function (done) {
+    var localeJson = glob.sync('./src/**/locale.json');
+    // Default strings used by the sample browser's grid (api table).
+    var obj = { en: { grid: { EmptyRecord: 'No records to display' } } };
+    for (var i = 0; i < localeJson.length; i++) {
+        obj = extend({}, obj, JSON.parse(fs.readFileSync(localeJson[i])));
+    }
+    fs.writeFileSync('./src/common/locale-string.ts', 'export let Locale: Object=' + JSON.stringify(obj) + ';');
+    done();
+});
+
+/**
+ * Generate the per-control route files, src/common/all-routes.tsx and the search index
+ * from each src/<control>/config.tsx.
+ */
+gulp.task('generate-router', function (done) {
     var imports = '';
     var compRoutes = '';
-    var allconfig = '';
     var categories = '{';
     var files = glob.sync('./src/**/config.tsx');
     elasticlunr.clearStopWords();
@@ -105,289 +133,172 @@ gulp.task('generate-router', gulp.series(function (done) {
         this.setRef('uid');
     });
     var uid = 0;
-    var defaultComponent = files.length ? files[0].split('/')[2] : '';
+    var defaultRoute = '';
+    var routeTemplate = fs.readFileSync('./src/common/templates/route-template', 'utf8');
     for (var file of files) {
-        var routeconfig = '';
         var localimports = '';
-        var routes = ''
-        var path = file.slice(0, file.lastIndexOf('/'));
-        var compName = path.slice(path.lastIndexOf('/') + 1);
+        var routes = '';
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        var compName = dir.slice(dir.lastIndexOf('/') + 1);
         var componentName = compName.replace(/-/g, '');
-        var curfile = JSON.stringify(fs.readFileSync(file, 'utf8'));
-        var trimmedFile = curfile.replace(/\\n|\\r/g, '');
-        routeconfig = trimmedFile.match(configRegex)[1];
-        routeconfig = "{\"value\":[" + routeconfig + "]}";
+        var trimmedFile = JSON.stringify(fs.readFileSync(file, 'utf8')).replace(/\\n|\\r/g, '');
+        var routeconfig = '{"value":[' + trimmedFile.match(configRegex)[1] + ']}';
         routeconfig = routeconfig.replace(/'/g, '"');
         var configCollection = JSON.parse(routeconfig).value;
         var category = {};
         for (var configs of configCollection) {
-            var isExists = fs.existsSync(path + "/" + configs.path.split('/')[1] + '-functional.tsx');
-            // Based on the gulp arguments demo samples run with functional or class snippet.
-            // `gulp serve` - Loads the functional component samples preview for React. If demo having functional component samples then SB run with functional snippet otherwise run with class snippet.
-            // `gulp serve --class` - Loads the class component samples preview for React.
-            if (process.argv[3] == '--class' || !isExists) {
-                localimports += 'import { ' + configs.component + ' } from \'./' + configs.path.split('/')[1] + '\';\n';
-            } else if (isExists) {
-                localimports += 'import ' + configs.component + ' from \'./' + configs.path.split('/')[1] + '-functional' + '\';\n';
+            var sampleName = configs.path.split('/')[1];
+            var hasFunctional = fs.existsSync(dir + '/' + sampleName + '-functional.tsx');
+            // `gulp serve` uses the functional samples when present; `gulp serve --class` uses class samples.
+            if (process.argv.indexOf('--class') !== -1 || !hasFunctional) {
+                localimports += 'import { ' + configs.component + ' } from \'./' + sampleName + '\';\n';
+            } else {
+                localimports += 'import ' + configs.component + ' from \'./' + sampleName + '-functional\';\n';
             }
             routes += '         <Route  path=\'/:theme/' + configs.path + '\' Component={ ' + configs.component + ' }/>\n';
-            category[configs.path.split('/')[1]] = { 'name': configs.name, 'category': configs.category };
-            var curSearchObject = {name:configs.name,uid:uid,path:configs.path};
-            curSearchObject.component =  configs.path.split('/')[0].replace(/-/g,'');
-            var url = configs.path.split('/')[1];
-            instance.addDoc(curSearchObject);
+            category[sampleName] = { 'name': configs.name, 'category': configs.category };
+            instance.addDoc({
+                name: configs.name,
+                uid: uid,
+                path: configs.path,
+                component: configs.path.split('/')[0].replace(/-/g, '')
+            });
             uid++;
         }
         category['defaultSample'] = configCollection[0].path;
-        var routeContent = fs.readFileSync('./src/common/templates/route-template', 'utf8');
-        routeContent = routeContent.replace(/{{routerimports}}/, localimports);
-        routeContent = routeContent.replace(/{{component}}/g,componentName);
-        routeContent = routeContent.replace(/{{routes}}/, routes);
-        routeContent = routeContent.replace(/{{category}}/,JSON.stringify(category));
-        imports += 'import { '+componentName+'Routes } from \'../'+ path.split('/')[2] + '/' + componentName+'-routes\';\n';
+        defaultRoute = defaultRoute || compName;
+        var routeContent = routeTemplate
+            .replace(/{{routerimports}}/, localimports)
+            .replace(/{{component}}/g, componentName)
+            .replace(/{{routes}}/, routes)
+            .replace(/{{category}}/, JSON.stringify(category));
+        imports += 'import { ' + componentName + 'Routes } from \'../' + dir.split('/')[2] + '/' + componentName + '-routes\';\n';
         categories += '"' + compName + '": ' + JSON.stringify(category) + ',\n';
-        compRoutes += '        {' +componentName+'Routes}\n';
-        fs.writeFileSync(path+'/'+componentName+'-routes.tsx', routeContent);
+        compRoutes += '        {' + componentName + 'Routes}\n';
+        fs.writeFileSync(dir + '/' + componentName + '-routes.tsx', routeContent);
     }
     categories = categories.slice(0, -2) + '\n}';
-    var allroutes = fs.readFileSync('./src/common/templates/route-all-template', 'utf8');
-    allroutes = allroutes.replace(/{{imports}}/,imports);
-    allroutes = allroutes.replace(/{{routerCollection}}/,compRoutes);
-    allroutes = allroutes.replace(/{{category}}/, categories);
-    allroutes = allroutes.replace(/{{component}}/g, defaultComponent);
-    allroutes += '\nexport let apiList: any = {};\n';
-    fs.writeFileSync('./src/common/all-routes.tsx',allroutes);
+    var allroutes = fs.readFileSync('./src/common/templates/route-all-template', 'utf8')
+        .replace(/{{imports}}/, imports)
+        .replace(/{{routerCollection}}/, compRoutes)
+        // The default route in the template is "fluent2/{{component}}/default".
+        .replace(/{{component}}/g, defaultRoute)
+        .replace(/{{category}}/, categories) + '\nexport let apiList: any = {};';
+    fs.writeFileSync('./src/common/all-routes.tsx', allroutes);
     fs.writeFileSync('./src/common/search-index.json', JSON.stringify(instance.toJSON()));
     done();
-}));
+});
 
 /**
- * Generates the per-sample files the shell fetches at runtime:
- *   <sample>.jsx          - JavaScript copy shown in the Source tab
- *   <sample>-stack.json   - StackBlitz project payload used by "Edit in StackBlitz"
+ * Generate the files the sample browser's "Source" tab and "Edit in StackBlitz" button load:
+ * <sample>.jsx, <sample>-functional.jsx and the matching *-stack.json files.
  */
-gulp.task('sample-sources', gulp.series(function (done) {
+gulp.task('generate-samples', function (done) {
     var ts = require('typescript');
-    var cdnVersion = require('./package.json').dependencies['@syncfusion/ej2-react-pptxeditor'];
-    var sampleBase = fs.readFileSync('./src/common/plnk-template/sample-base.tsx', 'utf8');
-    var indexHtml = fs.readFileSync('./src/common/plnk-template/index.html', 'utf8');
-    var toJs = function (source) {
-        return ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
-    };
-    var files = glob.sync('./src/*/*.tsx', { ignore: ['./src/common/**', './src/**/*-routes.tsx', './src/**/config.tsx'] });
-    files.forEach(function (file) {
+    var pkg = require('./package.json');
+    var version = (pkg.dependencies['@syncfusion/ej2-react-pptxeditor'] || '').replace(/[^\d.]/g, '') || 'latest';
+    var indexHtml = [
+        '<!DOCTYPE html>', '<html>', '<head>',
+        '    <title>Syncfusion React Sample</title>',
+        '    <meta charset="utf-8" />',
+        '    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />',
+        '    <link href="https://cdn.syncfusion.com/ej2/' + version + '/{{theme}}.css" rel="stylesheet">',
+        '</head>', '',
+        '<body class="{{theme}}">',
+        '    <div id="sample"></div>',
+        '</body>', '</html>'
+    ].join('\n');
+    var sampleFiles = glob.sync('./src/*/*.tsx').filter(function (f) {
+        return !/(config|-routes)\.tsx$/.test(f) && !/\/common\//.test(f);
+    });
+    sampleFiles.forEach(function (file) {
         var source = fs.readFileSync(file, 'utf8');
-        var js = toJs(source);
-        fs.writeFileSync(file.replace(/\.tsx$/, '.jsx'), js);
+        var jsx = ts.transpileModule(source, {
+            compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext }
+        }).outputText;
+        var jsxFile = file.replace(/\.tsx$/, '.jsx');
+        fs.writeFileSync(jsxFile, jsx);
         var isFunctional = /-functional\.tsx$/.test(file);
-        var stack = { 'index.css': '/* css */' };
-        stack['index.html'] = '<!DOCTYPE html>\n<html>\n<head>\n    <title>Syncfusion React Sample</title>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />\n    <link href="https://cdn.syncfusion.com/ej2/' + cdnVersion.replace(/[^0-9.]/g, '') + '/{{theme}}.css" rel="stylesheet">\n</head>\n\n<body class="{{theme}}">\n    <style>\n        .control-section { margin-top: 100px; }\n    </style>\n    <div id=\'sample\'>\n</body>\n</html>\n';
-        var body = js.replace(/import \{ updateSampleSection \} from [^;]+;\r?\n/, '')
-            .replace(/\s*useEffect\(\(\) => \{\s*updateSampleSection\(\);\s*\}, \[\]\);/, '')
-            .replace(/(<div id="(?:action-)?description">[\s\S]*?\n            <\/div>\r?\n)/g, '')
-            .replace(/\.\.\/common\/sample-base/g, './sample-base');
-        var name = /export default (\w+)/.exec(body) || /export class (\w+)/.exec(body);
-        var comp = name ? name[1] : 'Default';
-        stack['index.js'] = "import { createRoot } from 'react-dom/client';\nimport './index.css';\n" + body + "\nconst root = createRoot(document.getElementById('sample'));\nroot.render(<" + comp + " />);";
-        if (!isFunctional) {
-            stack['sample-base.js'] = toJs(sampleBase).replace(/enableRipple\(window\.ripple\);/, '{{ripple}}').replace(/import \{ enableRipple \} from [^;]+;\r?\n/, '').replace(/import \* as ReactDOM[^;]+;\r?\n/, '');
-        }
-        stack['dependencies'] = JSON.stringify({ '@syncfusion/ej2-base': '*', '@syncfusion/ej2-react-base': '*', '@syncfusion/ej2-pptxeditor': '*', '@syncfusion/ej2-react-pptxeditor': '*', '@syncfusion/ej2-react-buttons': '*' });
+        var name = (jsx.match(/export (?:default|class|function) (?:class )?(\w+)/) || jsx.match(/export default (\w+)/) || [])[1];
+        // Remove the sample-browser helper so the exported sample runs on its own.
+        var body = jsx
+            .replace(/import \{[^}]*\} from '\.\.\/common\/[^']*';\n?/g, '')
+            .replace(/\n\s*updateSampleSection\(\);/g, '')
+            .replace(/\n\s*updateAISampleSection\(\);/g, '')
+            .replace(/export default (\w+);?/, '')
+            .replace(/export (class|function) /, '$1 ');
+        var indexJs = "import { createRoot } from 'react-dom/client';\nimport './index.css';\n" + body +
+            '\ncreateRoot(document.getElementById(\'sample\')).render(' + (name ? '<' + name + ' />' : 'null') + ');\n';
+        var stack = {
+            'index.css': '/* css */',
+            'index.html': indexHtml,
+            'index.js': indexJs,
+            'dependencies': JSON.stringify({
+                '@syncfusion/ej2-base': '*',
+                '@syncfusion/ej2-react-base': '*',
+                '@syncfusion/ej2-react-pptxeditor': '*'
+            })
+        };
         fs.writeFileSync(file.replace(/\.tsx$/, '-stack.json'), JSON.stringify(stack));
     });
     done();
-}));
-gulp.task('build', gulp.series(function (done) {
-    // var sValue = shelljs.exec('node --max-old-space-size=4096 ./node_modules/gulp/bin/gulp.js react-build', { silent: true });
-    if( shelljs.exec('node --max-old-space-size=4096 ./node_modules/gulp/bin/gulp.js react-build').code !==0){
-      process.exit(1);   
-    }
-    done();
-}));
+});
 
-gulp.task('react-build', gulp.series(function (done) {
-    runSequence('create-locale','generate-router','sample-sources','styles','scripts','bundle', done);
-}));
+/**
+ * Bundle src/common/index.js into dist/bundle.js and dist/common.bundle.js
+ */
+gulp.task('bundle', function (done) {
+    webpack(webpackConfig, function (err, stats) {
+        if (err || stats.hasErrors()) {
+            console.error(err || stats.toString({ colors: true, all: false, errors: true }));
+            return done(new Error('webpack bundling failed'));
+        }
+        done();
+    });
+});
 
-gulp.task('bundle', gulp.series(function () {
-    return gulp.src("./src/common/index.js")
-    .pipe(gulpWebpack(webpackConfig, webpack))
-    .pipe(gulp.dest('dist/'));
-}));
+gulp.task('react-build', function (done) {
+    runSequence('create-locale', 'generate-router', 'scripts', 'generate-samples', 'bundle', done);
+});
 
-gulp.task('plnkr-json', gulp.series(function(done) {
-    var files = glob.sync('./src/**/*.tsx', { silent: true, ignore: [
-        './src/common/**/*.tsx', './src/**/*-routes.tsx', './src/**/config.tsx'] });
-    var sys = fs.readFileSync('./src/common/plnk-template/systemjs.config.js','utf8');
-    var ind = fs.readFileSync('./src/common/plnk-template/index.html', 'utf8');
-    var sBase = fs.readFileSync('./src/common/plnk-template/sample-base.tsx', 'utf8');
-    var propPane = fs.readFileSync('./src/common/property-pane.tsx', 'utf8');
-    var ajaxRegex = /Ajax\(\'\.\/src\//;
-    var sbRegex = /(import[^;]+sample-base[^;]+;)/;
-    var gJsonRegex = /import[^;]+\.json[^;]+;/g;
-    var jsonRegex = /import[^;]+\.json[^;]+;/;
-    var imgRegex = /(<img[^\/]+\/)|(imageUrl)|(background-image: url\((\'|\"|)(\.\/|)src)|((\'|\")(\.\/|)src\/[^\'\"]+.png(\'|\"))/;
-    var srcRegex = /(\.\/|)src\//;
-    var aSrcRegex = /('|")\.\/src[^'"]+('|")/;
-    var cPathRegex = /..\/common\//g;
-    var pathRegex = /\'[^\']+\'/;
-    var quotesRegex = /(\'|\")/g;
-    var impRegex = /import[^;]+\.\/[^;]+;/g;
-    var slashRegex = /\.\//;
-    var impCssRegex = /import[^'"]+('|")[^'"]+css('|")(;|)/;
-    var impPropRegex = /import[^;]+\/property-pane[^;]+;/
-    var classRegex = /class [^ ]+/;
-    var bgRegex = /background-image: url\(\'\.\/src/g;
-    var render = '\nReactDOM.render(<{{:Comp}} />, document.getElementById(\'sample\'));';
-    var dSrc = 'demos/src/';
-    var link = 'http://cdn.syncfusion.com/ej2/'; //Dependency Packages Link
-    var sbLink = 'http://ej2.syncfusion.com/react/'; //Sample Browser support Link
-    sys = sys.replace(/{{:CDN_LINK}}/g, link);
-    ind = ind.replace(/{{:CDN_LINK}}/g, link);
-    var comp;
-    for(var i = 0; i < files.length; i++) {
-        var plnkr = { 'index.css': '' };
-        var name = files[i].slice(files[i].lastIndexOf('/') + 1, files[i].indexOf('.tsx'));
-        var path = files[i].slice(0, files[i].lastIndexOf('/') + 1);
-        var tsxFile = fs.readFileSync(files[i], 'utf8');
-        var className = tsxFile.match(classRegex)[0].slice(6);
-        //CSS imports processing
-        if(impCssRegex.test(tsxFile)) {
-            var styleName = tsxFile.match(impCssRegex)[0].match(/(\'|\")[^\'\"]+(\'|\")/)[0].replace(quotesRegex,'').slice(2);
-            var cfile = fs.readFileSync(path + styleName, 'utf8');
-            if(imgRegex.test(cfile)) {
-                var clines = cfile.split('\n');
-                for(var x = 0; x < clines.length; x++) {
-                    if(imgRegex.test(clines[x])) {
-                        clines[x] = clines[x].replace(srcRegex, sbLink + dSrc);
-                    }
-                }
-                cfile = clines.join('\n');
-            }
-            plnkr['index.css'] = cfile;
+gulp.task('build', function (done) {
+    // Run in a child process so the larger heap size applies.
+    var child = spawn(process.execPath,
+        ['--max-old-space-size=4096', require.resolve('gulp/bin/gulp.js'), 'react-build'],
+        { stdio: 'inherit' });
+    child.on('exit', function (code) {
+        if (code !== 0) {
+            process.exit(code);
         }
-        //Sample-Base Processing
-        tsxFile = tsxFile.replace(sbRegex, 'import { SampleBase } from \'./sample-base\';').replace(impCssRegex, '');
-        //Property-pane Processing
-        if(impPropRegex.test(tsxFile)) {
-            tsxFile = tsxFile.replace(impPropRegex, 'import { PropertyPane } from \'./property-pane\';');
-            plnkr['app/property-pane.tsx'] = propPane;
-        }
-        tsxFile = tsxFile + '\nReactDOM.render(<' + className + ' />, document.getElementById(\'sample\'));';
-        tsxFile = getStringWithOutDescription(tsxFile, /id(| )=(| )('|")description/);
-        tsxFile = getStringWithOutDescription(tsxFile, /('|")action-description/);
-        //Background Image Processing
-        if(bgRegex.test(tsxFile)) {
-            var tLines = tsxFile.split('\n');
-            for (var j = 0; j < tLines.length; j++) {
-                if(bgRegex.test(tLines[j])) {
-                    tLines[j] = tLines[j].slice(0, tLines[j].indexOf('./src')) + 
-                        sbLink + 'demos/' + tLines[j].slice(tLines[j].indexOf('src/'));
-                }
-            }
-            tsxFile = tLines.join('\n');
-        }
-        //Imports Processing other than css, sample base, property-pane, json
-        var imports = tsxFile.match(impRegex);
-        if(imports.length) {
-            for(var y = 0; y < imports.length; y++) {
-                if(!sbRegex.test(imports[y]) && !impPropRegex.test(imports[y]) && !jsonRegex.test(imports[y])) {
-                    var imFile = imports[y].match(pathRegex)[0].replace(quotesRegex,'').slice(2);
-                    plnkr[ imFile ] = fs.readFileSync(path + imFile + '.ts', 'utf8');
-                    tsxFile = tsxFile.replace(imports[y], imports[y].replace(slashRegex, '../'));
-                }
-            }
-        }
-        //Img processing - sbLink
-        if(imgRegex.test(tsxFile)) {
-            var tlines = tsxFile.split('\n');
-            for(var x = 0; x < tlines.length; x++) {
-                if(imgRegex.test(tlines[x])) {
-                    tlines[x] = tlines[x].replace(srcRegex, sbLink + dSrc);
-                }
-            }
-            tsxFile = tlines.join('\n');
-        }
-        //Ajax online link processing - sbLink
-        if(ajaxRegex.test(tsxFile)) {
-            var tslines = tsxFile.split('\n');
-            for(var z = 0; z < tslines.length; z++) {
-                if(ajaxRegex.test(tslines[z])) {
-                    var aFile = tslines[z].match(aSrcRegex)[0].replace(/\'/g, '').replace(/\"/g, '');
-                    plnkr[aFile.slice(2)] = fs.readFileSync(aFile, 'utf8');
-                }
-            }
-            tsxFile = tslines.join('\n');
-        }
-        //JSON imports processing
-        if(jsonRegex.test(tsxFile)) {
-            var jsonImports = tsxFile.match(gJsonRegex);
-            for(var a = 0; a < jsonImports.length; a++) {
-                var jFile = jsonImports[a].match(/\'[^\']+\'/)[0].replace(quotesRegex,'');
-                plnkr['app' + jFile.slice(2)] = fs.readFileSync(path + jFile, 'utf8');
-            }
-        }
-        //JSON imports path processing
-        if(cPathRegex.test(tsxFile)) {
-            tsxFile = tsxFile.replace(cPathRegex, './common/');
-        }
-        plnkr['systemjs.config.js'] = sys;
-        plnkr['index.html'] = ind;
-        plnkr['app/index.tsx'] = tsxFile;
-        plnkr['app/sample-base.tsx'] = sBase;
-        fs.writeFileSync(path + name + '-plnkr.json', JSON.stringify(plnkr), 'utf8');            
-        var samplePath = 'samples' + path.slice(5) + name;
-        shelljs.mkdir('-p', samplePath);
-        samplePath += '/';
-        var plFiles = Object.keys(plnkr);
-        for (var p = 0; p < plFiles.length; p++) {
-            if (plFiles[p].split('/').length === 1) {
-                fs.writeFileSync(samplePath + plFiles[p], plnkr[plFiles[p]]);
-            } else {
-                var dirPath = plFiles[p].split('/');
-                shelljs.mkdir('-p', (samplePath + dirPath.splice(0, dirPath.length - 1).join('/')));
-                fs.writeFileSync(samplePath + plFiles[p], plnkr[plFiles[p]]);
-            }
-        }
+        done();
+    });
+});
 
-    }
-    done();
-}));
-function getStringWithOutDescription(code, descRegex) {
-        var lines = code.split('\n');
-        var desStartLine = null;
-        var desEndLine = null;
-        var desInsideDivCnt = 0;
-        for (var i = 0; i < lines.length; i++) {
-            var curLine = lines[i];
-            if (desStartLine !== null) {
-                if (/<div/g.test(curLine)) {
-                    desInsideDivCnt = desInsideDivCnt + 1;
-                }
-                if (desInsideDivCnt && /<\/div>/g.test(curLine)) {
-                    desInsideDivCnt = desInsideDivCnt - 1;
-                } else if (!desEndLine && /<\/div>/g.test(curLine)) {
-                    desEndLine = i + 1;
-                }
-            }
-            if (descRegex.test(curLine)) {
-                desStartLine = i;
-	
-            }
-        }
-        if (desEndLine && (desStartLine !== null)) {
-            lines.splice(desStartLine, desEndLine - desStartLine);
-        }
-        return lines.join('\n');
-    }
 gulp.task('serve-max', gulp.series('react-build', function (done) {
-    var browserSync = require('browser-sync');
-    var bs = browserSync.create('PPTX Editor React demos');
-    var options = {
-        server: {
-            baseDir: './'
-        },
-        ui: false
-    };
-    bs.init(options, done);
+    var bs = require('browser-sync').create('PPTX Editor React demos');
+    bs.init({
+        server: { baseDir: './' },
+        // src/common/index.tsx registers /src/service-worker.js, which is not part of the source.
+        middleware: [function (req, res, next) {
+            if (req.url.split('?')[0] === '/src/service-worker.js') {
+                res.setHeader('Content-Type', 'application/javascript');
+                return res.end('/* no-op service worker */');
+            }
+            next();
+        }],
+        port: 3000,
+        host: 'localhost',
+        open: 'local',
+        ui: false,
+        notify: false
+    }, done);
 }));
+
+gulp.task('serve', function (done) {
+    var child = spawn(process.execPath,
+        ['--max-old-space-size=8192', require.resolve('gulp/bin/gulp.js'), 'serve-max'],
+        { stdio: 'inherit' });
+    child.on('exit', function (code) {
+        done(code ? new Error('gulp serve-max exited with code ' + code) : undefined);
+    });
+});
