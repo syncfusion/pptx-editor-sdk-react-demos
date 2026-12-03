@@ -7,7 +7,7 @@ export const routes = (
     <HashRouter>
         <Routes>
 {{routerCollection}}
-            <Route path= '/' element={<Navigate replace to="tailwind3/pptx-editor/default" />} />
+            <Route path= '/' element={<Navigate replace to="fluent2/{{component}}/default" />} />
         </Routes>
     </HashRouter>
 )

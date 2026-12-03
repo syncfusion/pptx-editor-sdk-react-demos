@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { setResponsiveElement, selectedTheme, setSbLink, removeOverlay } from './index';
 import { setSelectList } from './leftpane';
-import { sampleNameElement, onComponentLoad, setNavButtonState, intialLoadScrollTop, renderDescriptions, checkApiTableDataSource, showHooks, isRendered, setIsFinalize } from './component-content';
+import { sampleNameElement, onComponentLoad, setNavButtonState, intialLoadScrollTop, renderDescriptions, checkApiTableDataSource, showHooks, isRendered } from './component-content';
 
 export class SampleBase<P, S> extends React.PureComponent<P, S>{
 
@@ -11,7 +11,7 @@ export class SampleBase<P, S> extends React.PureComponent<P, S>{
     public rendereComplete(): void {
     }
 
-    componentDidUpdate() {
+    componentWillReceiveProps() {
     }
 
     componentDidMount(): void {
@@ -48,7 +48,6 @@ export function updateSampleSection(): void {
     finalizeContent();
     setTimeout(() => {
         finalizeTab();
-        setIsFinalize();
     });
 }
 
@@ -60,6 +59,5 @@ export function updateAISampleSection(): void {
     finalizeContent();
     setTimeout(() => {
         finalizeTab();
-        setIsFinalize();
     });
 }

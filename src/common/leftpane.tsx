@@ -2,18 +2,17 @@ import * as ReactDOM from 'react-dom';
 import * as React from 'react';
 import { Animation, Browser, extend, select } from '@syncfusion/ej2-base';
 import { ListViewComponent, ListView, SelectEventArgs } from '@syncfusion/ej2-react-lists';
-import { TreeView, TreeViewComponent } from '@syncfusion/ej2-react-navigations';
+import { TreeViewComponent } from '@syncfusion/ej2-react-navigations';
 import { DataManager, Query, DataUtil } from '@syncfusion/ej2-data';
 import { samplesList } from './sample-list';
 import { toggleLeftPane, isLeftPaneOpen, sampleOverlay } from './index';
-import { selectDefaultTab, initialize, isFinalize } from './component-content';
+import { selectDefaultTab, initialize } from './component-content';
 
 let isMobile: boolean;
 let isTablet: boolean;
 let isPc: boolean;
 let sampleOrder: string[] = [];
 let controlSampleData: any = {};
-const documentLibraryControls: string[] = ['pdf', 'excel', 'word', 'powerpoint'];
 
 export interface MyWindow extends Window {
     sampleOrder: string[];
@@ -36,60 +35,17 @@ function viewSwitch(from: HTMLElement, to: HTMLElement, reverse?: boolean): void
             from.style.overflowY = '';
             to.style.overflowY = '';
             from.classList.add('sb-hide');
-            updateAllControlsButton();
+
         }
     });
     anim.animate(to, { name: reverse ? 'SlideLeftIn' : 'SlideRightIn' });
 }
 
 function showHideControlTree(): void {
-    if (!isFinalize) return; 
     let controlTree: HTMLElement = select('#controlTree') as HTMLElement;
     let controlList: HTMLElement = select('#controlSamples') as HTMLElement;
     let reverse: boolean = controlTree.classList.contains('sb-hide');
     reverse ? viewSwitch(controlList, controlTree, reverse) : viewSwitch(controlTree, controlList, reverse);
-}
-
-function getActiveControlName(): string {
-    return location.hash.split('/')[2] || 'pdfviewer';
-}
-
-/**
- * Shows the "All Controls" back button only for document library samples
- * when the sample list (not the control tree) is visible.
- */
-export function updateAllControlsButton(): void {
-    const button: HTMLElement = select('#sb-left-back') as HTMLElement;
-    const controlTree: HTMLElement = select('#controlTree') as HTMLElement;
-    const controlSamples: HTMLElement = select('#controlSamples') as HTMLElement;
-    if (!button || !controlTree || !controlSamples) { return; }
-    const isDocumentLibrarySample: boolean = documentLibraryControls.indexOf(getActiveControlName()) !== -1;
-    const isSampleListVisible: boolean = controlTree.classList.contains('sb-hide');
-    const isVisible: boolean = isDocumentLibrarySample && isSampleListVisible;
-    button.classList.toggle('sb-document-library-back-visible', isVisible);
-    button.setAttribute('aria-hidden', isVisible ? 'false' : 'true');
-    button.tabIndex = isVisible ? 0 : -1;
-    controlSamples.classList.toggle('sb-document-library-samples', isVisible);
-}
-
-function selectDocumentLibraryControl(): void {
-    const controlName: string = location.hash.split('/')[2];
-    if (documentLibraryControls.indexOf(controlName) === -1) { return; }
-    const control: Element = select('[control-name="' + controlName + '"]');
-    const treeElement: any = select('#controlTree');
-    if (control && treeElement && treeElement.ej2_instances) {
-        const treeView: TreeView = treeElement.ej2_instances[0];
-        treeView.selectedNodes = [control.getAttribute('data-uid')];
-        treeView.dataBind();
-    }
-}
-
-export function showAllControls(): void {
-    selectDocumentLibraryControl();
-    const controlTree: HTMLElement = select('#controlTree') as HTMLElement;
-    if (controlTree && controlTree.classList.contains('sb-hide')) {
-        showHideControlTree();
-    }
 }
 
 export function setSelectList(): void {
@@ -106,8 +62,7 @@ export function setSelectList(): void {
         if (JSON.stringify(data) !== JSON.stringify(samples)) {
             list.dataSource = samples;
         }
-        let routePath: string = hash.slice(2).join('/').split('?')[0];
-        let selectSample: Element = select('[data-path="' + '/' + routePath + '"]', select('#controlList'));
+        let selectSample: Element = select('[data-path="' + '/' + hash.slice(2).join('/') + '"]', select('#controlList'));
         if (selectSample) {
             if (!select('#controlTree').classList.contains('sb-hide')) {
                 showHideControlTree();
@@ -115,16 +70,12 @@ export function setSelectList(): void {
             list.selectItem(selectSample);
             selectSample.scrollIntoView({block:"nearest"});
         }
-        let treeControl: TreeView = (select('#controlTree') as any).ej2_instances[0];
-        treeControl.selectedNodes = [control.getAttribute('data-uid')];
     } else {
         if (select('#controlList').classList.contains('sb-hide')) {
             showHideControlTree();            
         }
         list.selectItem(select('[data-path="/grid/overview"]'));
     }
-    selectDocumentLibraryControl();
-    updateAllControlsButton();
 }
 
 export class LeftPane extends React.Component<{}, {}> {
@@ -161,14 +112,7 @@ export class LeftPane extends React.Component<{}, {}> {
     public treeControl: TreeViewComponent;
 
     componentDidMount(): void {
-        const backButton: HTMLElement = select('#sb-left-back') as HTMLElement;
-        backButton.addEventListener('click', showAllControls);
-        backButton.addEventListener('keydown', (e: KeyboardEvent) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                showAllControls();
-            }
-        });
+        select('#sb-left-back').addEventListener('click', showHideControlTree);
     }
 
     public rendereComplete(): void {
@@ -254,16 +198,9 @@ export class LeftPane extends React.Component<{}, {}> {
     private controlSelect(arg: any): void {
         selectDefaultTab();
         let path: string = (arg.node || arg.item).getAttribute('data-path');
-        let curHashCollection: string = '/' + location.hash.split('/').slice(2).join('/').split('?')[0];
+        let curHashCollection: string = '/' + location.hash.split('/').slice(2).join('/');
         if (path) {
             this.controlListRefresh(arg.node || arg.item);
-            if (arg.node) {
-                const selectedControlName: string = arg.node.getAttribute('control-name');
-                const activeControlName: string = location.hash.split('/')[2];
-                if (selectedControlName && selectedControlName === activeControlName && documentLibraryControls.indexOf(selectedControlName) !== -1) {
-                    return;
-                }
-            }
             if (path !== curHashCollection) {
                 isMobile = window.matchMedia('(max-width:550px)').matches;
                 isTablet = window.matchMedia('(min-width:600px) and (max-width: 850px)').matches;
@@ -292,7 +229,7 @@ export class LeftPane extends React.Component<{}, {}> {
                     ref={t => this.treeControl = t}
                 />
                 <div id="controlSamples" className="e-view">
-                    <div id="sb-left-back" className="back" role="button" aria-label="All Controls" aria-hidden="true" tabIndex={-1}>
+                    <div id="sb-left-back" className="back">
                         <div className="sb-icons sb-icon-Back"></div>
                         <div className='control-name'>All Controls</div>
                     </div>

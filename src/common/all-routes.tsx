@@ -9,12 +9,10 @@ export const routes = (
         <Routes>
         {pptxeditorRoutes}
 
-            <Route path= '/' element={<Navigate replace to="tailwind3/pptx-editor/default" />} />
+            <Route path= '/' element={<Navigate replace to="fluent2/{{component}}/default" />} />
         </Routes>
     </HashRouter>
 )
 
-export const category: any = {"pptx-editor": {"default":{"name":"Default Functionalities","category":"PPTX Editor"},"defaultSample":"pptx-editor/default"}
+export const category: any = {"pptx-editor": {"default":{"name":"Default Functionalities","category":"PPTX Editor"},"ribbon-customization":{"name":"Ribbon Customization","category":"Customization"},"slide-navigation":{"name":"Slide Navigation","category":"Navigation"},"slide-show-view":{"name":"SlideShow View","category":"View"},"slide-presenter-view":{"name":"Presenter View","category":"View"},"defaultSample":"pptx-editor/default"}
 }
-
-export let apiList:any={}
