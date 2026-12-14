@@ -12,7 +12,7 @@
         var themeName = location.hash || 'material3';
         themeName = themeName.replace('#','');
         window.ripple = (themeName === "material3")
-        document.write('<link href="{{:CDN_LINK}}' + themeName + '.css" rel="stylesheet">');
+        document.write('<link href="../../styles/' + themeName + '.css" rel="stylesheet">');
     </script>
     <link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="canonical" href="https://ej2.syncfusion.com/react/demos/{{:canonical}}"/>
@@ -506,7 +506,11 @@ a.e-disabled {
             </div>
         </div>
         <script src="./app/index.min.js"></script>
-        <script src="../../{{:repoScript}}"></script> 
+         <script>
+            var repoScript = "{{:repoScript}}";
+            var finalRepoScript = (repoScript.indexOf("document.min.js") !== -1) ? "pdf.min.js" : repoScript;
+            document.write('<script src="../../' + finalRepoScript + '"></' + 'script>');
+        </script>
 
 </body>
 </html>
