@@ -1,31 +1,33 @@
 # ej2-pptxeditor-react-samples
 
-React sample browser project for the Syncfusion Essential JS 2 PPTX Editor (`@syncfusion/ej2-pptxeditor`).
+React sample demos showcasing the Syncfusion PPTX Editor Library.
 
-## Project structure
+## Prerequisites
+- Node.js (v18 or later)
+- Gulp CLI
 
+## To Run the Samples
+
+### Step 1: Install Dependencies
+
+```bash
+npm install
 ```
-config.json                  # Sample browser project configuration
-gulpfile.js                  # Build orchestration (via @syncfusion/ej2-documents-sample-helper)
-src/
-  common/sample-list.tsx     # Sample list registry for the sample browser
-  pptx-editor/
-    config.tsx               # Sample order/config for the pptx-editor control
-    default.tsx              # "Default Functionalities" sample
+
+### Step 2: Start the Local Development Server
+
+```bash
+npx gulp serve
 ```
 
-## Samples
+This command builds the samples and starts the local development server.
 
-| Path | Name |
-|------|------|
-| pptx-editor/default | Default Functionalities |
+### Step 3: Open the Samples in 
 
-## Adding a sample
+Navigate to:
 
-* Create the sample component `.tsx` file inside `src/pptx-editor/`. The component must extend `SampleBase` from `../common/sample-base`, be enclosed in a `control-pane` > `control-section` div hierarchy, and include an `action-description` and `description` div.
-* Register the sample in `src/pptx-editor/config.tsx` (`path`, `component`, `name`, `order`, `category`).
-* No whitespace in folder/file names — use `-` instead.
+```Text
+http://localhost:3000
+```
 
-## Build
-
-Run `npm run build` (uses gulp via `@syncfusion/ej2-documents-sample-helper`).
+You can now explore and test the samples locally.
