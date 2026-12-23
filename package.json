@@ -16,6 +16,7 @@
         "@syncfusion/ej2-react-notifications": "*",
         "@syncfusion/ej2-react-popups": "*",
         "@syncfusion/ej2-react-pptxeditor": "*",
+        "axe-core": "4.10.3",
         "react": "18.3.0",
         "react-dom": "18.3.0",
         "react-router-dom": "6.16.0"
@@ -25,6 +26,7 @@
         "@types/react": "18.2.22",
         "@types/react-dom": "18.2.7",
         "browser-sync": "^2.29.3",
+        "cldr-data": "^36.0.5",
         "codemirror": "5.65.16",
         "css-loader": "5.2.7",
         "elasticlunr": "0.9.5",

@@ -22,6 +22,7 @@ import * as swissCultureDate from '../common/cldr-data/main/fr-CH/all.json';
 import * as enCultureData from '../common/cldr-data/main/en/all.json';
 import * as chinaCultureData from '../common/cldr-data/main/zh/all.json';
 import { useEffect, useState } from 'react';
+declare let window: Window & { syncfusionLicenseKey?: string };
 let cBlock: string[] = ['ts-src-tab', 'html-src-tab'];
 const matchedCurrency: { [key: string]: string } = {
   'en': 'USD',
@@ -33,7 +34,9 @@ const matchedCurrency: { [key: string]: string } = {
 loadCldr(numberingSystems, chinaCultureData, enCultureData, swissCultureDate, currencyData, deCultureData, arCultureData);
 L10n.load(Locale);
 setCulture('en');
-registerLicense('{SyncfusionJSLicensekey}');
+if (window.syncfusionLicenseKey) {
+  registerLicense(window.syncfusionLicenseKey);
+}
 
 /**
  * Mobile View.

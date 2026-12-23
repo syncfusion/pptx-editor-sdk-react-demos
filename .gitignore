@@ -3,6 +3,8 @@ node_modules/
 spec/**/*.js
 spec/**/*.map
 src/**/*.js
+src/**/*.jsx
+src/**/*-stack.json
 dist/
 *d.ts
 *.map

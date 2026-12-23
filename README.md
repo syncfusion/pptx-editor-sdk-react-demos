@@ -1,4 +1,4 @@
-# ej2-pptxeditor-react-samples
+# PPTX Editor React Samples
 
 React sample demos showcasing the Syncfusion PPTX Editor Library.
 
@@ -17,17 +17,21 @@ npm install
 ### Step 2: Start the Local Development Server
 
 ```bash
-npx gulp serve
+gulp serve
 ```
 
-This command builds the samples and starts the local development server.
+This command prepares the local sample-browser page, locale data, theme styles, and sample bundles, then starts the development server.
 
-### Step 3: Open the Samples in 
+### Step 3: Open the Samples
 
-Navigate to:
-
-```Text
-http://localhost:3000
-```
+Open <http://localhost:3000>.
 
 You can now explore and test the samples locally.
+
+To register a Syncfusion license, set `window.syncfusionLicenseKey` in `index.template.html` before the two bundle scripts.
+
+## PPTX Editor Samples
+
+The browser includes demos for ribbon customization, slide navigation and reordering, slide show and presenter views, document selection, notes, paragraph formatting, shapes, and read-only viewing. The Document List sample uses the public `Sample.pptx`, `ParagraphFormatting.pptx`, and `Shapes.pptx` resources hosted by Syncfusion.
+
+The toolbar links to the W3C WCAG 2.2 guidelines. StackBlitz exports include the matching Syncfusion package versions, PPTX Editor styles, sample styles, and shared sample resources.

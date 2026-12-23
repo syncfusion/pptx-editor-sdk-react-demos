@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useEffect } from 'react';
 import { updateSampleSection } from '../common/sample-base';
-import { PptxEditorComponent, Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow, Inject } from '@syncfusion/ej2-react-pptxeditor';
+import { PptxEditorComponent, Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow, Editor, Inject } from '@syncfusion/ej2-react-pptxeditor';
 
 /**
  * Default PPTX editor functional sample
@@ -15,11 +15,11 @@ const Default = () => {
         <div className='control-pane'>
             <div className='control-section'>
                 <PptxEditorComponent id='container' documentPath='https://document.syncfusion.com/content/pptxeditor-resources/Sample.pptx'>
-                    <Inject services={[Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow]} />
+                    <Inject services={[Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow, Editor]} />
                 </PptxEditorComponent>
             </div>
             <div id="action-description">
-                <p>This example demonstrates how to view, navigate, present, print, and export PowerPoint presentations (PPTX) online using the PPTX Editor without requiring Microsoft PowerPoint or server-side rendering services.</p>
+                <p>This example demonstrates how to create, edit, view, navigate, present, print, and export PowerPoint presentations (PPTX) online using the PPTX Editor without requiring Microsoft PowerPoint or server-side rendering services.</p>
             </div>
             <div id="description">
                 <p>

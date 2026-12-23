@@ -118,6 +118,79 @@ gulp.task('create-locale', function (done) {
 });
 
 /**
+ * Prepare the CLDR files imported by the sample browser from the cldr-data package.
+ */
+gulp.task('create-cldr', function (done) {
+    var cldrRoot = path.dirname(require.resolve('cldr-data/package.json'));
+    var outputRoot = './src/common/cldr-data';
+    var locales = ['de', 'ar', 'fr-CH', 'en', 'zh'];
+
+    function merge(target, source) {
+        Object.keys(source).forEach(function (key) {
+            var value = source[key];
+            if (value && typeof value === 'object' && !Array.isArray(value)) {
+                target[key] = merge(target[key] && typeof target[key] === 'object' ? target[key] : {}, value);
+            } else {
+                target[key] = value;
+            }
+        });
+        return target;
+    }
+
+    var supplemental = path.join(outputRoot, 'supplemental');
+    fs.mkdirSync(supplemental, { recursive: true });
+    ['numberingSystems.json', 'currencyData.json'].forEach(function (file) {
+        fs.copyFileSync(path.join(cldrRoot, 'supplemental', file), path.join(supplemental, file));
+    });
+
+    locales.forEach(function (locale) {
+        var sourceDir = path.join(cldrRoot, 'main', locale);
+        var combined = { main: {} };
+        fs.readdirSync(sourceDir).filter(function (file) {
+            return /\.json$/.test(file);
+        }).sort().forEach(function (file) {
+            merge(combined, JSON.parse(fs.readFileSync(path.join(sourceDir, file), 'utf8')));
+        });
+        var outputDir = path.join(outputRoot, 'main', locale);
+        fs.mkdirSync(outputDir, { recursive: true });
+        fs.writeFileSync(path.join(outputDir, 'all.json'), JSON.stringify(combined, null, 2));
+    });
+    done();
+});
+
+/**
+ * Generate theme CSS imports and the ignored HTML entry point used by the local server.
+ */
+gulp.task('create-browser-assets', function (done) {
+    var version = require('@syncfusion/ej2-react-pptxeditor/package.json').version;
+    var themeRoot = './styles';
+    var themes = {
+        'material3': 'material3',
+        'bootstrap5': 'bootstrap5.3',
+        'fluent2': 'fluent2',
+        'tailwind3': 'tailwind3',
+        'fluent2-highcontrast': 'fluent2-highcontrast',
+        'highcontrast': 'highcontrast',
+        'tailwind': 'tailwind',
+        'fluent': 'fluent',
+        'material3-dark': 'material3-dark',
+        'bootstrap5-dark': 'bootstrap5.3-dark',
+        'fluent2-dark': 'fluent2-dark',
+        'tailwind3-dark': 'tailwind3-dark',
+        'tailwind-dark': 'tailwind-dark',
+        'fluent-dark': 'fluent-dark'
+    };
+    fs.mkdirSync(themeRoot, { recursive: true });
+    Object.keys(themes).forEach(function (theme) {
+        var cssFile = themes[theme];
+        var url = 'https://cdn.syncfusion.com/ej2/' + version + '/' + cssFile + '.css';
+        fs.writeFileSync(path.join(themeRoot, theme + '.css'), '@import url("' + url + '");');
+    });
+    fs.copyFileSync('./index.template.html', './index.html');
+    done();
+});
+
+/**
  * Generate the per-control route files, src/common/all-routes.tsx and the search index
  * from each src/<control>/config.tsx.
  */
@@ -149,14 +222,19 @@ gulp.task('generate-router', function (done) {
         for (var configs of configCollection) {
             var sampleName = configs.path.split('/')[1];
             var hasFunctional = fs.existsSync(dir + '/' + sampleName + '-functional.tsx');
-            // `gulp serve` uses the functional samples when present; `gulp serve --class` uses class samples.
-            if (process.argv.indexOf('--class') !== -1 || !hasFunctional) {
+            var hasClass = fs.existsSync(dir + '/' + sampleName + '.tsx');
+            // Class mode uses a class sample when available and falls back to the functional sample.
+            if ((process.argv.indexOf('--class') !== -1 && hasClass) || !hasFunctional) {
                 localimports += 'import { ' + configs.component + ' } from \'./' + sampleName + '\';\n';
             } else {
                 localimports += 'import ' + configs.component + ' from \'./' + sampleName + '-functional\';\n';
             }
             routes += '         <Route  path=\'/:theme/' + configs.path + '\' Component={ ' + configs.component + ' }/>\n';
-            category[sampleName] = { 'name': configs.name, 'category': configs.category };
+            category[sampleName] = {
+                'name': configs.name,
+                'category': configs.category,
+                'hasClassSource': hasClass
+            };
             instance.addDoc({
                 name: configs.name,
                 uid: uid,
@@ -195,14 +273,14 @@ gulp.task('generate-router', function (done) {
  */
 gulp.task('generate-samples', function (done) {
     var ts = require('typescript');
-    var pkg = require('./package.json');
-    var version = (pkg.dependencies['@syncfusion/ej2-react-pptxeditor'] || '').replace(/[^\d.]/g, '') || 'latest';
+    var version = require('@syncfusion/ej2-react-pptxeditor/package.json').version;
     var indexHtml = [
         '<!DOCTYPE html>', '<html>', '<head>',
         '    <title>Syncfusion React Sample</title>',
         '    <meta charset="utf-8" />',
         '    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />',
         '    <link href="https://cdn.syncfusion.com/ej2/' + version + '/{{theme}}.css" rel="stylesheet">',
+        '    <link href="https://document.syncfusion.com/demos/pptx-editor/react/styles/index.css" rel="stylesheet">',
         '</head>', '',
         '<body class="{{theme}}">',
         '    <div id="sample"></div>',
@@ -229,16 +307,26 @@ gulp.task('generate-samples', function (done) {
             .replace(/export (class|function) /, '$1 ');
         var indexJs = "import { createRoot } from 'react-dom/client';\nimport './index.css';\n" + body +
             '\ncreateRoot(document.getElementById(\'sample\')).render(' + (name ? '<' + name + ' />' : 'null') + ');\n';
+        var sampleCssPath = path.join(path.dirname(file), 'pptx-editor-samples.css');
         var stack = {
-            'index.css': '/* css */',
+            'index.css': fs.existsSync(sampleCssPath) ? fs.readFileSync(sampleCssPath, 'utf8') : '',
             'index.html': indexHtml,
             'index.js': indexJs,
             'dependencies': JSON.stringify({
-                '@syncfusion/ej2-base': '*',
-                '@syncfusion/ej2-react-base': '*',
-                '@syncfusion/ej2-react-pptxeditor': '*'
+                '@syncfusion/ej2-base': require('@syncfusion/ej2-base/package.json').version,
+                '@syncfusion/ej2-react-base': require('@syncfusion/ej2-react-base/package.json').version,
+                '@syncfusion/ej2-react-pptxeditor': version
             })
         };
+        var sampleDocumentsPath = path.join(path.dirname(file), 'sample-documents.ts');
+        if (fs.existsSync(sampleDocumentsPath)) {
+            stack['sample-documents.js'] = ts.transpileModule(fs.readFileSync(sampleDocumentsPath, 'utf8'), {
+                compilerOptions: {
+                    target: ts.ScriptTarget.ES2020,
+                    module: ts.ModuleKind.ESNext
+                }
+            }).outputText;
+        }
         fs.writeFileSync(file.replace(/\.tsx$/, '-stack.json'), JSON.stringify(stack));
     });
     done();
@@ -258,7 +346,7 @@ gulp.task('bundle', function (done) {
 });
 
 gulp.task('react-build', function (done) {
-    runSequence('create-locale', 'generate-router', 'scripts', 'generate-samples', 'bundle', done);
+    runSequence('create-locale', 'create-cldr', 'create-browser-assets', 'generate-router', 'scripts', 'generate-samples', 'bundle', done);
 });
 
 gulp.task('build', function (done) {

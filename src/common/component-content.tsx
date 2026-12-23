@@ -11,6 +11,8 @@ import { viewMobilePropPane, selectedTheme, sampleOverlay, removeOverlay, proces
 import * as samplesJSON from './all-routes';
 import { MyWindow } from './leftpane';
 import { setSelectList } from './leftpane';
+import '../pptx-editor/pptx-editor-samples.css';
+import { runAccessibilityReport } from './accessibility-report.js';
 import * as CodeMirror from 'codemirror';
 import 'codemirror/mode/javascript/javascript.js';
 import 'codemirror/mode/jsx/jsx.js';
@@ -93,7 +95,7 @@ function renderDescription(): void {
 }
 
 function changeTab(args: any): void {
-    if (args.selectedIndex === 1) {
+    if (args.selectedIndex === 2) {
         srcTab.selectedItem = 0;
         srcTab.items = isFunctional ? fnSourceTabItems : sourceTabItems;
         renderHooks('.sb-source-section', true);
@@ -121,6 +123,16 @@ function changeTab(args: any): void {
 export function showHooks(val: boolean): void {
     hasFunctional = val;
     isFunctional = val ? isHookCode : false;
+    let classSourceAvailable: boolean = hasClassSourceForCurrentSample();
+    let classInput: HTMLInputElement = document.querySelector('#class') as HTMLInputElement;
+    let classLabel: HTMLElement = classInput.nextElementSibling as HTMLElement;
+    classInput.disabled = !classSourceAvailable;
+    classLabel.style.display = classSourceAvailable ? '' : 'none';
+    if (!classSourceAvailable) {
+        isFunctional = true;
+        isHookCode = true;
+        (document.querySelector('#hook') as HTMLInputElement).checked = true;
+    }
     isRendered = true;
     (document.querySelector(isHookCode ? '#hook' : '#class') as HTMLInputElement).checked = true;
     select('#fn-btn').style.display = val ? "" : "none";
@@ -298,6 +310,13 @@ function sourceFileList(node: any): void {
     }
 }
 
+function hasClassSourceForCurrentSample(): boolean {
+    let currentHash: string[] = location.hash.split('/');
+    let controlCategory: any = category[currentHash[2]];
+    let sample: any = controlCategory && controlCategory[getRoutePathWithoutQuery(currentHash[3])];
+    return !sample || sample.hasClassSource !== false;
+}
+
 function generatepath(path:any): void{
     let splitPath: string = path.split('/')[1];
     if ((aiControlRegex).test(path)) {
@@ -310,14 +329,27 @@ function generatepath(path:any): void{
 function updatePlunker(): void {
     let path: string = getRoutePathWithoutQuery(hash.slice(2).join('/'));
     if (!(aiControlRegex).test(path)) {
-        let fileName: string = isFunctional ? 'src/' + path + '-functional-stack.json' : 'src/' + path + '-stack.json';
+        let useFunctionalSample: boolean = isFunctional || !hasClassSourceForCurrentSample();
+        let fileName: string = useFunctionalSample ? 'src/' + path + '-functional-stack.json' : 'src/' + path + '-stack.json';
+        let openButton: HTMLButtonElement = select('#open-plnkr') as HTMLButtonElement;
+        if (openButton) {
+            openButton.disabled = true;
+            openButton.title = 'Preparing StackBlitz project';
+        }
         let plunk: Ajax = new Ajax(fileName, 'GET', false);
         let promise: Promise<Ajax> = plunk.send();
         promise.then((result: Object) => {
-            if (select('#open-plnkr') as any) {
-                (select('#open-plnkr') as any).disabled = false;
-            }
             plunker(result as string);
+            if (openButton) {
+                openButton.disabled = false;
+                openButton.removeAttribute('title');
+            }
+        }).catch((error: Error) => {
+            if (openButton) {
+                openButton.disabled = true;
+                openButton.title = 'Unable to prepare StackBlitz project';
+            }
+            console.error('Unable to prepare the StackBlitz project.', error);
         });
     }
 }
@@ -334,13 +366,15 @@ function renderSourceTabContent(): void {
     let sObj: any = [];
     let sampleListFile: ListView = (select('#controlList') as any).ej2_instances[0];
     let sourceFiles: any = sourceFileList(sampleListFile) as any || generatepath(path);
-    for (let sourceFile of sourceFiles) {
-        sourcePromise.push((new Ajax(sourceFile.path, 'GET', false)).send());
-        sObj.push({
-            header: { text: sourceFile.displayName },
-            data: '',
-            content: sourceFile.displayName
-        });
+    if (hasClassSourceForCurrentSample()) {
+        for (let sourceFile of sourceFiles) {
+            sourcePromise.push((new Ajax(sourceFile.path, 'GET', false)).send());
+            sObj.push({
+                header: { text: sourceFile.displayName },
+                data: '',
+                content: sourceFile.displayName
+            });
+        }
     }
 
     Promise.all(sourcePromise).then((results: Object[]): void => {
@@ -382,9 +416,10 @@ function renderSourceTabContent(): void {
     }
     updatePlunker();
     
-    let openNew: HTMLFormElement = (select('#openNew') as HTMLFormElement);
+    let openNew: HTMLAnchorElement = select('#openNew') as HTMLAnchorElement;
     if (openNew) {
         openNew.href = location.href;
+        openNew.setAttribute('aria-label', 'Open current sample in a new window');
     }
     if (Browser.isDevice) {
         if (window.sampleOrder.indexOf(getRoutePathWithoutQuery(location.hash.split('/').slice(2).join('/'))) == -1) {
@@ -599,11 +634,10 @@ export function checkApiTableDataSource(): void {
     let hash: string[] = location.hash.split('/');
     let data: Object[] = window.apiList[hash[2] + '/' + getRoutePathWithoutQuery(hash[3]).replace('.html', '')] || [];
     if (!data.length || isMobile) {
-        (select('#content-tab') as any).ej2_instances[0].hideTab(2);
+        (select('#content-tab') as any).ej2_instances[0].hideTab(3);
         apiGrid.dataSource = [];
-
     } else {
-        (select('#content-tab') as any).ej2_instances[0].hideTab(2, false);
+        (select('#content-tab') as any).ej2_instances[0].hideTab(3, false);
         apiGrid.dataSource = data;
 
     }
@@ -645,13 +679,16 @@ export class Content extends React.Component<{}, {}>{
     }
     public tabRendered(): void {
         let hsplitter: string = '<div class="sb-toolbar-splitter sb-custom-item"></div>';
-        let openNewTemplate: string = '<div class="sb-custom-item sb-open-new-wrapper"><a id="openNew" target="_blank" role="tab" aria-label="Open new window">' +
+        let openNewTemplate: string = '<div class="sb-custom-item sb-open-new-wrapper"><a id="openNew" target="_blank" rel="noopener noreferrer" aria-label="Open current sample in a new window">' +
             '<div class="sb-icons sb-icon-Popout"></div></a></div>';
         let sampleNavigation: string = '<div class="sb-custom-item sample-navigation"><button id="prev-sample" role="tab" aria-label="Navigate to previous sample" class="sb-navigation-prev">' +
             '<span class="sb-icons sb-icon-Previous"></span></button><button  id="next-sample" role="tab" aria-label="Navigate to next sample" class="sb-navigation-next">' +
             '<span class="sb-icons sb-icon-Next"></span></button></div>';
         let plnrTemplate: string = '<span class="sb-icons sb-icons-plnkr"></span><span class="sb-plnkr-text">Edit in StackBlitz</span>';
-        let contentToolbarTemplate: string = '<div class="sb-desktop-setting"><button id="open-plnkr" role="tab" aria-label="Open Edit in StackBlitz" tabindex="0" class="sb-custom-item sb-plnr-section">' +
+        let wcagTemplate: string = '<span class="sb-plnkr-text">WCAG 2.2</span>';
+        let contentToolbarTemplate: string = '<button id="wcag-btn" type="button" role="tab" aria-label="WCAG 2.2 accessibility check" tabindex="0" class="sb-custom-item sb-plnr-section">' +
+            wcagTemplate + '</button>' + hsplitter + '<div class="sb-desktop-setting">' +
+            '<button id="open-plnkr" role="tab" aria-label="Open Edit in StackBlitz" tabindex="0" class="sb-custom-item sb-plnr-section">' +
             plnrTemplate + '</button>' + hsplitter + openNewTemplate + hsplitter + '</div>' + sampleNavigation +
             '<div class="sb-icons sb-mobile-setting sb-hide"></div>';
 
@@ -664,10 +701,20 @@ export class Content extends React.Component<{}, {}>{
 
 
         let openNew: Tooltip = new Tooltip({
-            content: 'Open in New Window'
+            content: 'Open this sample in a new window'
         });
 
         openNew.appendTo('.sb-open-new-wrapper');
+
+        let wcagButton: HTMLButtonElement = select('#wcag-btn') as HTMLButtonElement;
+        if (wcagButton) {
+            let wcagTooltip: Tooltip = new Tooltip({
+                content: 'Supports WCAG and Section 508 standards. View this demo\'s accessibility report.',
+                position: 'BottomCenter'
+            });
+            wcagTooltip.appendTo('#wcag-btn');
+            wcagButton.addEventListener('click', runAccessibilityReport);
+        }
 
         let previous: Tooltip = new Tooltip({
             content: 'Previous Sample'
@@ -690,6 +737,8 @@ export class Content extends React.Component<{}, {}>{
             let plnkrForm: HTMLFormElement = select('#stack-form') as HTMLFormElement;
             if (plnkrForm) {
                 plnkrForm.submit();
+            } else {
+                console.error('The StackBlitz project form is not available.');
             }
         });
 
@@ -720,6 +769,8 @@ export class Content extends React.Component<{}, {}>{
                         <div>
                             <span className="sb-icons sb-icon-Demo"></span> <span className="sb-tab-title"> DEMO </span></div>
                         <div>
+                            <span className="sb-icons sb-icon-Documentation"></span><span className="sb-tab-title"> DOCUMENTATION </span></div>
+                        <div>
                             <span className="sb-icons sb-icon-Code"></span><span className="sb-tab-title"> SOURCE </span></div>
                         <div>
                             <span className="sb-icons sb-icon-API"></span><span className="sb-tab-title"> API </span></div>
@@ -733,6 +784,9 @@ export class Content extends React.Component<{}, {}>{
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                        <div>
+                            <div className='sb-docs-section description-section sb-docs-tab'></div>
                         </div>
                         <div>
                             <div className='sb-source-section'>
@@ -756,9 +810,9 @@ export class Content extends React.Component<{}, {}>{
                         <div>
                             <GridComponent id='api-grid' dataSource={[]} ref={l => apiGrid = l}>
                                 <ColumnsDirective>
-                                    <ColumnDirective field='name' headerText='name'  template='#template' width='180' textAlign='Center'></ColumnDirective>
-                                    <ColumnDirective field='type' headerText='Type' width='180' ></ColumnDirective>
-                                    <ColumnDirective field='description' headerText='Description' template='#template-description'  width='200'/>
+                                    <ColumnDirective field='name' headerText='name' template='#template' width='180' textAlign='Center'></ColumnDirective>
+                                    <ColumnDirective field='type' headerText='Type' width='180'></ColumnDirective>
+                                    <ColumnDirective field='description' headerText='Description' template='#template-description' width='200'/>
                                 </ColumnsDirective>
                             </GridComponent>
                         </div>
