@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Syncfusion React Demos</title>
+  <link rel="stylesheet" href="https://document.syncfusion.com/demos/pptx-editor/react/styles/index.css">
+  <style id="themelink"></style>
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: Roboto, "Segoe UI", sans-serif;
+    }
+
+    .sb-header {
+      height: 48px;
+      background: #fff;
+      box-shadow: 0 2px 5px 0 rgba(0, 0, 0, .16);
+      z-index: 1001;
+    }
+
+    .sb-lang-toggler-wrapper {
+      padding-left: 12px;
+    }
+
+    .sb-content {
+      top: 48px;
+    }
+
+    #controlTree {
+      display: none !important;
+    }
+
+    .sample-browser .sb-content.e-sidebar-context {
+      position: absolute;
+      bottom: 0;
+    }
+
+    .sb-action-description {
+      padding: 16px 24px 0;
+    }
+
+    .sb-logo a {
+      color: #333;
+      font-size: 16px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .sb-nextjs-wrapper a {
+      display: inline-block;
+      padding: 8px 12px;
+      border: 1px solid #d5d9e2;
+      border-radius: 4px;
+      color: #5b4ce4;
+      font-weight: 600;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .sb-free-trial {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 4px;
+      background: #4f76e8;
+      color: #fff;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .sb-sample-meta {
+      display: none;
+    }
+
+    @media (max-width: 850px) {
+      .sb-nextjs-wrapper,
+      .sb-free-trial-wrapper {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sample-browser e-view e-banner-top">
+    <header id="sample-header" class="sb-header e-view e-banner-top">
+      <div class="sb-header-left sb-left sb-table">
+        <div class="sb-header-item sb-table-cell">
+          <div id="sb-toggle-left" class="sb-slide-nav sb-icons sb-icon-Hamburger toggle-active" role="button" aria-label="Toggle navigation"></div>
+        </div>
+        <div class="sb-header-item sb-table-cell sb-logo">
+          <a href="https://www.syncfusion.com/" aria-label="Syncfusion">
+            Essential Studio<sup>®</sup>
+          </a>
+        </div>
+        <div id="sb-header-text" class="sb-header-item sb-table-cell sb-header-text-right">
+          <span class="sb-header-text">PPTX Editor SDK for</span>
+        </div>
+        <div class="sb-header-item sb-table-cell sb-lang-toggler-wrapper">
+          <div id="sb-switcher" class="sb-lang-toggler" role="button" tabindex="0" aria-label="Select platform">
+            React <span class="sb-icons sb-icon-Dropdown"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-header-right sb-right sb-table">
+        <div class="sb-header-item sb-table-cell sb-nextjs-wrapper sb-hide">
+          <a href="https://ej2.syncfusion.com/nextjs/demos/" aria-label="Open Next.js demos">Next.js Demos</a>
+        </div>
+        <div class="sb-header-item sb-table-cell sb-nextjs-mobile-wrapper sb-hide">
+          <a href="https://ej2.syncfusion.com/nextjs/demos/" aria-label="Open Next.js demos">Next.js Demos</a>
+        </div>
+        <div id="header-theme-switcher" class="sb-header-item sb-table-cell theme-wrapper" role="button" aria-label="Choose theme">
+          <span class="sb-theme-text">CHOOSE THEME</span>
+          <span class="sb-icons sb-icon-Dropdown"></span>
+        </div>
+        <div id="dark-light-content" class="sb-header-item sb-table-cell"></div>
+        <div id="sb-trigger-search" class="sb-header-item sb-table-cell sb-search-wrapper sb-search-btn" role="button" tabindex="0" aria-label="Search">
+          <span class="sb-icons sb-icon-Search"></span>
+        </div>
+        <div class="sb-header-item sb-table-cell sb-settings-wrapper sb-setting-btn" role="button" tabindex="0" aria-label="Settings">
+          <span class="sb-icons sb-icon-Settings-Preferences"></span>
+        </div>
+        <div class="sb-header-item sb-table-cell sb-free-trial-wrapper">
+          <a class="sb-free-trial" href="https://www.syncfusion.com/account/claim-license-key" target="_blank" rel="noopener noreferrer">Free Trial</a>
+        </div>
+        <button class="sb-header-item sb-table-cell sb-header-settings" type="button" aria-label="Mobile settings">
+          <span class="sb-icons sb-icon-Settings"></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="sb-content e-view e-banner-top">
+      <aside id="left-sidebar">
+        <div class="sb-left-pane e-view e-banner-top">
+          <div id="left-pane-component"></div>
+          <div class="sb-left-pane-footer"></div>
+          <div id="mobile-mode-icon" class="sb-hide"></div>
+          <div id="theme-mode" class="sb-hide"></div>
+        </div>
+      </aside>
+
+      <main id="right-pane" class="sb-right-pane e-view e-banner-top">
+        <div class="sb-content-overlay sb-hide"></div>
+        <div class="sb-action-description sb-rightpane-padding"></div>
+        <div class="sb-desktop-wrapper">
+          <div class="sb-sample-meta" aria-hidden="true">
+            <div id="component-name"><span class="sb-sample-text"></span></div>
+            <div class="sb-bread-crumb-text">
+              <span class="category-text"></span>
+              <span class="category-seperator"></span>
+              <span class="component"></span>
+              <span class="crumb-sample"></span>
+            </div>
+            <button id="mobile-prev-sample" type="button" aria-label="Previous sample"></button>
+            <button id="mobile-next-sample" type="button" aria-label="Next sample"></button>
+          </div>
+          <div id="tab-component"></div>
+          <footer class="sb-footer">
+            <div class="sb-footer-left"></div>
+            <div class="sb-footer-copyright"></div>
+          </footer>
+        </div>
+      </main>
+    </div>
+    <div class="sb-mobile-overlay sb-hide"></div>
+    <div class="sb-mobile-right-pane sb-hide"></div>
+    <div class="sb-mobilefooter sb-hide"></div>
+  </div>
+
+  <div id="sb-switcher-popup" class="sb-switch-popup sb-popups sb-hide">
+    <ul>
+      <li><a id="javascript" href="#">JavaScript</a></li>
+      <li><a id="typescript" href="#">TypeScript</a></li>
+      <li><a id="angular" href="#">Angular</a></li>
+      <li><a id="vue" href="#">Vue</a></li>
+      <li><a id="nextjs" href="#">Next.js</a></li>
+      <li><a id="blazor" href="#">Blazor</a></li>
+      <li><a id="aspnetcore" href="#">ASP.NET Core</a></li>
+      <li><a id="aspnetmvc" href="#">ASP.NET MVC</a></li>
+    </ul>
+  </div>
+  <div id="theme-switcher-popup" class="sb-theme-popup sb-popups sb-hide">
+    <ul id="themelist" class="options">
+      <li id="material3"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Material 3</span></li>
+      <li id="bootstrap5"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Bootstrap 5</span></li>
+      <li id="fluent2"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Fluent 2</span></li>
+      <li id="tailwind3"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Tailwind 3</span></li>
+      <li id="fluent2-highcontrast"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Fluent 2 High Contrast</span></li>
+      <li id="highcontrast"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">High Contrast</span></li>
+      <li id="tailwind"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Tailwind</span></li>
+      <li id="fluent"><span class="sb-icons sb-theme-select sb-icon-icon-selection"></span><span class="switch-text">Fluent</span></li>
+    </ul>
+  </div>
+  <div id="settings-popup" class="sb-setting-popup sb-popups sb-hide">
+    <div class="setting-responsive">
+      <button id="mouse" class="sb-responsive-items" type="button">Mouse</button>
+      <button id="touch" class="sb-responsive-items" type="button">Touch</button>
+    </div>
+    <div class="sb-desktop-setting">
+      <label for="sb-setting-culture">Culture</label>
+      <select id="sb-setting-culture">
+        <option value="en">English</option>
+        <option value="de">German</option>
+        <option value="ar">Arabic</option>
+        <option value="fr-CH">French (Switzerland)</option>
+        <option value="zh">Chinese</option>
+      </select>
+      <label for="sb-setting-currency">Currency</label>
+      <select id="sb-setting-currency">
+        <option value="USD">USD</option>
+        <option value="EUR">EUR</option>
+        <option value="AED">AED</option>
+        <option value="CHF">CHF</option>
+        <option value="CNY">CNY</option>
+      </select>
+      <label for="sb-setting-theme">Theme</label>
+      <select id="sb-setting-theme"></select>
+      <label for="sb-theme-mode">Theme mode</label>
+      <select id="sb-theme-mode">
+        <option value="Light">Light</option>
+        <option value="Dark">Dark</option>
+      </select>
+    </div>
+    <ul>
+      <li id="switch-sb"><a href="#">Switch sample browser</a></li>
+    </ul>
+  </div>
+  <aside id="right-sidebar" class="sb-hide">
+    <div class="sb-mobile-preference"></div>
+    <div class="sb-mobile-prop-pane sb-hide"></div>
+  </aside>
+  <div id="sb-popup-section"></div>
+  <div class="e-search-overlay sb-hide">
+    <div id="search-input-wrapper" data-value="">
+      <input id="search-input" type="search" aria-label="Search samples">
+      <span class="sb-reset-icon sb-icons sb-icon-Close" role="button" aria-label="Clear search"></span>
+    </div>
+    <div id="search-popup" class="sb-search-result sb-hide"></div>
+  </div>
+  <div class="sb-body-overlay e-view e-banner-top sb-hide"></div>
+  <script src="./dist/common.bundle.js"></script>
+  <script src="./dist/bundle.js"></script>
+</body>
+</html>

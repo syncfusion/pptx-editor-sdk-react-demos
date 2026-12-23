@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { SampleBase } from '../common/sample-base';
-import { PptxEditorComponent, Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow, Inject } from '@syncfusion/ej2-react-pptxeditor';
+import { PptxEditorComponent, Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow, Editor, Inject } from '@syncfusion/ej2-react-pptxeditor';
 
 /**
  * Default PPTX editor sample
@@ -10,7 +10,7 @@ export class Default extends SampleBase<{}, {}> {
         return (<div className='control-pane'>
             <div className='control-section'>
                 <PptxEditorComponent id='container' documentPath='https://document.syncfusion.com/content/pptxeditor-resources/Sample.pptx'>
-                    <Inject services={[Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow]} />
+                    <Inject services={[Toolbar, ThumbnailView, Magnification, Navigation, Print, SlideShow, Editor]} />
                 </PptxEditorComponent>
             </div>
             <div id="action-description">
